@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { illustrate, REFERENCE_FILES, toDataUrl, type ReferencePart } from '@/lib/flipsi/illustrate'
 import { cache, fail } from '@/lib/flipsi/route'
+import { withOwnerKey } from '@/lib/flipsi/owner-keys'
 
 export const runtime = 'nodejs'
 // A picture can take 20s, and a cropped first render is drawn once more.
@@ -23,7 +24,7 @@ const loadReferences = (origin: string) =>
 export async function POST(request: Request) {
   try {
     const origin = new URL(request.url).origin
-    const { bytes, mimeType, tile, cached } = await illustrate(await request.json(), cache, () => loadReferences(origin))
+    const { bytes, mimeType, tile, cached } = await illustrate(withOwnerKey(await request.json(), request.headers.get('x-lexis-token'), 'google'), cache, () => loadReferences(origin))
     return NextResponse.json({ dataUrl: toDataUrl(bytes, mimeType), tile, cached })
   } catch (err) {
     return fail(err)
