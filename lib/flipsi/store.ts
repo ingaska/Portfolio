@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { ServiceError } from './errors'
 import { pickBackend } from './backend'
+import { review, type Grade } from './srs'
 
 /* Where the prototype keeps what the user makes: preferences and created
  * cards, so they survive a reload and follow her from the Mac to the phone.
@@ -118,6 +119,17 @@ export async function deleteCards(ids: string[], owner = OWNER): Promise<number>
 /** Back to the very first screen: no cards at all. Settings stay. */
 export async function deleteAllCards(owner = OWNER): Promise<void> {
   await store().deleteAllCards(owner)
+}
+
+/** Grade a stored card now: the server applies SM-2 (srs.ts) and saves the new
+ *  schedule, so every app that grades gets the same answer. */
+export async function reviewCard(id: string, grade: Grade, owner = OWNER, now = Date.now()): Promise<StoredCard> {
+  if (grade !== 'again' && grade !== 'got') throw new ServiceError(400, "grade must be 'again' or 'got'")
+  const card = (await store().listCards(owner)).find(c => c.id === id)
+  if (!card) throw new ServiceError(404, `no card ${id}`)
+  const next = { ...card, ...review(card, grade, now) }
+  await store().upsertCards(owner, [next])
+  return next
 }
 
 /** Everything the app needs on open, in one round trip. */
