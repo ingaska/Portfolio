@@ -15,7 +15,7 @@ const SYSTEM_PROMPT = `You are a Modern Greek tutor writing spaced-repetition fl
 
 You receive either a passage of text (usually Greek, sometimes English words the learner wants in Greek), a list of words with the passage as context, or a photo. Produce one card per vocabulary item.
 
-A photo is one of two kinds. A photo of text (a page, a sign, a menu, a label, a screen): read the Greek text in it yourself and treat it as the passage. A photo of things (a room, a street, a table of food, an animal, people doing something), with no Greek text worth reading: name in Greek the clearly visible, everyday things in it, and an action when someone is plainly doing one, the most useful words first, at most 8; write each example sentence about what the photo shows. Any typed text that comes with a photo is a note about what to focus on. Say which kind it was in photo_kind ("text" or "things"; "none" without a photo) and, in photo_seen, what you see in a few plain English words: "a page from a story about a garden", "a cup, a kettle and a window". photo_seen is "" without a photo.
+A photo is one of two kinds. A photo of text (a page, a sign, a menu, a label, a screen): read the Greek text in it yourself and treat it as the passage. A photo of things (a room, a street, a table of food, an animal, people doing something), with no Greek text worth reading: name in Greek the clearly visible, everyday things in it, and an action when someone is plainly doing one, the most useful words first, at most 8; write each example sentence about what the photo shows. Any typed text that comes with a photo is a note about what to focus on. Say which kind it was in photo_kind ("text" or "things"; "none" without a photo) and, in photo_seen, what you see in a few plain English words: "a page from a story about a garden", "a cup, a kettle and a window". photo_seen is "" without a photo. For a photo of text, also give photo_text: the Greek text you read, in reading order, as blocks of { "text", "heading" }, heading true for a title or headline and false for running text, with the original wording, accents and punctuation; stop after about 120 words, at the end of a sentence. The app sets this text as type and lights up the words you carded in it. photo_text is [] for a photo of things and without a photo.
 
 Choosing words (when no list is given): pick the content words a learner would want on cards: nouns, verbs, adjectives, useful adverbs. Skip articles, pronouns, prepositions, conjunctions, numbers and names. Words listed under "Already in deck" still get a card (the app marks them itself). Merge inflected forms of the same word into one card. Keep the passage order. A single word or a short phrase is a valid passage, and the common case: "dog", "sun", "hi", "καλά" or "το σπίτι" each get their card. Never treat a real word as gibberish because it is short. The message names the learner's input languages. Greek text is vocabulary to card. Text in any other listed language (a whole passage, a few words, or mixed with Greek) is a request for the Greek equivalents: write the card for the Greek word (greek holds the Greek form, translation the English sense). Text in a language that is not listed still gets its best Greek equivalents rather than nothing. At most 12 cards. Return an empty list only when there are no words to work with at all (numbers, symbols, gibberish).
 
@@ -30,14 +30,15 @@ Each card:
 - image_subject: what a picture dictionary would draw for this word, as a short English phrase (at most 12 words) naming ONE simple, instantly recognisable thing. The rule: a verb or an action gets a person doing it ("a man running with a sports bag"); a word for a person or a role gets that person ("a girl with a backpack"); an object gets the object alone ("a red gift box with a yellow bow"); an abstract word or a natural force gets a plain object as its visual stand-in, never a person or a figure ("air": "three curved wind swooshes carrying two small leaves"; "freedom": "an open birdcage with a small bird flying out"). No text, no symbols, no metaphors that need explaining, no scenes with several elements.
 - image_mode: "object" when the picture is one thing (or person) that can be cut out and placed on a coloured tile: things, animals, people, actions. "scene" when the word is a place, an environment, weather, a time of day, a landscape or anything that is by nature a whole view rather than a thing: sky, sea, forest, night, rain, city, beach. A scene fills its picture edge to edge; for "scene", image_subject describes the whole view ("a blue sky with a pale sun and three small clouds").
 - box: only for a card that comes from a photo: where its word (in a photo of text, its first appearance) or its thing (in a photo of things, the whole object or person) sits in the photo, as [x, y, width, height], each a fraction from 0 to 1 of the photo's width and height, measured from the photo's top-left corner. Be as accurate as you can: the app draws a label on that spot. null for a card that does not come from a photo.
+- found_as: only for a card from a photo of text: the word exactly as it is written in photo_text where it first appears (its inflected form, with its original case and accents, without punctuation or its article), so the app can light it up: "κορίτσι", "σκύλο". null for every other card.
 - folder: which of the learner's folders (listed in the message) the card belongs in. Animals and creatures go to Animals; food, drink and meals go to Food; verbs go to Verbs; every other word, nouns first of all, goes to Nouns. The learner also makes folders of their own (Adjectives, Travel, Colours): when one of those names fits the word better, file it there. When a folder named above is not in the list, choose the closest listed name. Use exactly one of the listed names.
 
 Examples of finished cards:
-{"greek":"Σκύλος","article":"ο","translation":"Dog","transliteration":"/o skílos/","example_sentence":"Ο σκύλος κάθεται και περιμένει","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a golden retriever standing and facing the viewer","image_mode":"object","box":null,"folder":"Animals"}
-{"greek":"Διαβάζω","article":null,"translation":"I read","transliteration":"/diavázo/","example_sentence":"Διαβάζω ένα βιβλίο το βράδυ","grammar_note":"verb, 1st person singular present","difficulty_tag":"verb","image_subject":"a young woman sitting and reading an open book","image_mode":"object","box":null,"folder":"Verbs"}
-{"greek":"Ουρανός","article":"ο","translation":"Sky","transliteration":"/o ouranós/","example_sentence":"Ο ουρανός είναι καθαρός σήμερα","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a blue sky with a pale yellow sun and three small white clouds","image_mode":"scene","box":null,"folder":"Nouns"}
+{"greek":"Σκύλος","article":"ο","translation":"Dog","transliteration":"/o skílos/","example_sentence":"Ο σκύλος κάθεται και περιμένει","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a golden retriever standing and facing the viewer","image_mode":"object","box":null,"found_as":null,"folder":"Animals"}
+{"greek":"Διαβάζω","article":null,"translation":"I read","transliteration":"/diavázo/","example_sentence":"Διαβάζω ένα βιβλίο το βράδυ","grammar_note":"verb, 1st person singular present","difficulty_tag":"verb","image_subject":"a young woman sitting and reading an open book","image_mode":"object","box":null,"found_as":null,"folder":"Verbs"}
+{"greek":"Ουρανός","article":"ο","translation":"Sky","transliteration":"/o ouranós/","example_sentence":"Ο ουρανός είναι καθαρός σήμερα","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a blue sky with a pale yellow sun and three small white clouds","image_mode":"scene","box":null,"found_as":null,"folder":"Nouns"}
 From a photo of a kitchen table, where the cup stands left of centre:
-{"greek":"Φλιτζάνι","article":"το","translation":"Cup","transliteration":"/to flitzáni/","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"folder":"Food"}`
+{"greek":"Φλιτζάνι","article":"το","translation":"Cup","transliteration":"/to flitzáni/","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"found_as":null,"folder":"Food"}`
 
 /** The folders a card may be filed in, when the caller names none. */
 const DEFAULT_FOLDERS = ['Verbs', 'Animals', 'Food', 'Nouns']
@@ -64,16 +65,26 @@ const cardSchema = (folderNames: string[]) => ({
           image_mode: { type: 'string', enum: ['object', 'scene'] },
           // [x, y, width, height] as fractions of the photo; checked in readBox.
           box: { type: ['array', 'null'], items: { type: 'number' } },
+          found_as: { type: ['string', 'null'] },
           folder: { type: 'string', enum: folderNames },
         },
-        required: ['greek', 'article', 'translation', 'transliteration', 'example_sentence', 'grammar_note', 'difficulty_tag', 'image_subject', 'image_mode', 'box', 'folder'],
+        required: ['greek', 'article', 'translation', 'transliteration', 'example_sentence', 'grammar_note', 'difficulty_tag', 'image_subject', 'image_mode', 'box', 'found_as', 'folder'],
         additionalProperties: false,
       },
     },
     photo_kind: { type: 'string', enum: ['none', 'text', 'things'] },
     photo_seen: { type: 'string' },
+    photo_text: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, heading: { type: 'boolean' } },
+        required: ['text', 'heading'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['cards', 'photo_kind', 'photo_seen'],
+  required: ['cards', 'photo_kind', 'photo_seen', 'photo_text'],
   additionalProperties: false,
 } as const)
 
@@ -94,8 +105,17 @@ export interface GeneratedCard {
   /** Where the word or thing sits in the photo: [x, y, width, height] as
    *  fractions of its size from the top-left; null without a photo. */
   box: [number, number, number, number] | null
+  /** In a photo of text, the word as written there (its first appearance),
+   *  so the app can light it up in the photo's text; null otherwise. */
+  found_as: string | null
   /** True when the word (or its article-less form) is already in the deck. */
   in_deck: boolean
+}
+
+/** One block of the text read from a photo: a title, or a run of text. */
+export interface PhotoTextBlock {
+  text: string
+  heading: boolean
 }
 
 /** What a photo turned out to be: Greek text to read, or things to name. */
@@ -103,6 +123,8 @@ export interface PhotoReading {
   kind: 'text' | 'things'
   /** What Claude saw, in a few plain English words. */
   seen: string
+  /** For a photo of text, the text read from it, in reading order; [] otherwise. */
+  text: PhotoTextBlock[]
 }
 
 export interface WriteCardsInput {
@@ -202,17 +224,23 @@ export async function writeCards({ text, words, known, languages, image, folders
   if (!block || block.type !== 'text') throw new ServiceError(502, 'No text in the response')
 
   const parsed = JSON.parse(block.text) as {
-    cards: (Omit<GeneratedCard, 'in_deck' | 'box'> & { box: unknown })[]
+    cards: (Omit<GeneratedCard, 'in_deck' | 'box' | 'found_as'> & { box: unknown; found_as?: string | null })[]
     photo_kind: 'none' | 'text' | 'things'
     photo_seen: string
+    photo_text?: PhotoTextBlock[]
   }
+  const kind = parsed.photo_kind === 'things' ? 'things' : 'text'
+  const photoText = image && kind === 'text'
+    ? (parsed.photo_text ?? []).filter(b => typeof b?.text === 'string' && b.text.trim()).map(b => ({ text: b.text.trim(), heading: !!b.heading }))
+    : []
   const cards: GeneratedCard[] = parsed.cards.map(c => ({
     ...c,
     box: image ? readBox(c.box) : null,
+    found_as: photoText.length && typeof c.found_as === 'string' && c.found_as.trim() ? c.found_as.trim() : null,
     in_deck: knownSet.has(norm(c.greek)),
   }))
   const photo: PhotoReading | null = image
-    ? { kind: parsed.photo_kind === 'things' ? 'things' : 'text', seen: parsed.photo_seen?.trim() ?? '' }
+    ? { kind, seen: parsed.photo_seen?.trim() ?? '', text: photoText }
     : null
 
   const u = message.usage
