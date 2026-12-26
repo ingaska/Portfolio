@@ -11,6 +11,18 @@ const MODEL = 'claude-haiku-4-5-20251001'
 /* Haiku 4.5 pricing per million tokens, for the cost line. */
 const PRICE = { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 }
 
+/** What went wrong with a call to Claude, as a sentence the learner can act on. */
+export function claudeError(err: unknown): unknown {
+  if (err instanceof Anthropic.AuthenticationError) return new ServiceError(401, 'The Anthropic API key was rejected')
+  if (err instanceof Anthropic.RateLimitError) return new ServiceError(429, 'Anthropic rate limit reached. Wait a minute, then try again')
+  if (err instanceof Anthropic.APIConnectionError) return new ServiceError(502, 'Could not reach Claude. Try again in a moment')
+  if (!(err instanceof Anthropic.APIError)) return err
+  if ((err.status ?? 0) >= 500) return new ServiceError(502, 'Claude is busy right now. Wait a minute, then try again')
+  // err.message is the status and the raw JSON; the sentence is inside it.
+  const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message
+  return new ServiceError(502, `Claude could not take this request: ${detail}`)
+}
+
 const SYSTEM_PROMPT = `You are a Modern Greek tutor writing spaced-repetition flashcards for an English-speaking learner who reads Greek text in the wild.
 
 You receive either a passage of text (usually Greek, sometimes English words the learner wants in Greek), a list of words with the passage as context, or a photo. Produce one card per vocabulary item.
@@ -23,13 +35,13 @@ Each card:
 - greek: the dictionary form (nominative singular for nouns, 1st person singular present for verbs), capitalised, in Greek letters with correct accents.
 - article: the definite article for nouns, one of "ο", "η" or "το", or null for anything that is not a noun.
 - translation: the concise English sense that fits the passage. One sense only, no lists of alternatives.
-- transliteration: the pronunciation in Latin letters between slashes, article included for nouns, with the stress marked by an acute accent: "/o skílos/", "/to korítsi/", "/diavázo/". Use "th" for θ, "ch" for χ, "gh" for γ before back vowels, "d" for δ.
+- transliteration: the pronunciation in Latin letters between slashes, article included for nouns, with the stress marked by an acute accent: "/o skílos/", "/to korítsi/", "/diavázo/". Use "th" for θ, "ch" for χ, "gh" for γ before back vowels, "d" for δ, "k" for κ (never "c"), and "b", "d", "g" for μπ, ντ, γκ where they sound like that: "/to balkóni/".
 - example_sentence: one short natural Greek sentence using the word. Prefer the sentence from the passage if it is short and clear; otherwise write one a learner could reuse.
 - grammar_note: a brief note in English, e.g. "noun, neuter" or "verb, 1st person singular present". Never Greek grammatical terms.
 - difficulty_tag: one of "verb", "noun", "adjective", "other".
 - image_subject: what a picture dictionary would draw for this word, as a short English phrase (at most 12 words) naming ONE simple, instantly recognisable thing. The rule: a verb or an action gets a person doing it ("a man running with a sports bag"); a word for a person or a role gets that person ("a girl with a backpack"); an object gets the object alone ("a red gift box with a yellow bow"); an abstract word or a natural force gets a plain object as its visual stand-in, never a person or a figure ("air": "three curved wind swooshes carrying two small leaves"; "freedom": "an open birdcage with a small bird flying out"). No text, no symbols, no metaphors that need explaining, no scenes with several elements.
 - image_mode: "object" when the picture is one thing (or person) that can be cut out and placed on a coloured tile: things, animals, people, actions. "scene" when the word is a place, an environment, weather, a time of day, a landscape or anything that is by nature a whole view rather than a thing: sky, sea, forest, night, rain, city, beach. A scene fills its picture edge to edge; for "scene", image_subject describes the whole view ("a blue sky with a pale sun and three small clouds").
-- box: only for a card that comes from a photo: where its word (in a photo of text, its first appearance) or its thing (in a photo of things, the whole object or person) sits in the photo, as [x, y, width, height], each a fraction from 0 to 1 of the photo's width and height, measured from the photo's top-left corner. Be as accurate as you can: the app draws a label on that spot. null for a card that does not come from a photo.
+- box: only for a card that comes from a photo: where its word (in a photo of text, its first appearance) or its thing (in a photo of things, the whole object or person) sits in the photo, as [x, y, width, height], each a fraction from 0 to 1 of the photo's width and height, measured from the photo's top-left corner. Be as accurate as you can: the app draws a label on that spot. In a photo of things every card needs its box, a landscape or a large thing too: give your best estimate rather than null. null only for a card that does not come from a photo.
 - found_as: only for a card from a photo of text: the word exactly as it is written in photo_text where it first appears (its inflected form, with its original case and accents, without punctuation or its article), so the app can light it up: "κορίτσι", "σκύλο". null for every other card.
 - folder: which of the learner's folders (listed in the message) the card belongs in. Animals and creatures go to Animals; food, drink and meals go to Food; verbs go to Verbs; every other word, nouns first of all, goes to Nouns. The learner also makes folders of their own (Adjectives, Travel, Colours): when one of those names fits the word better, file it there. When a folder named above is not in the list, choose the closest listed name. Use exactly one of the listed names.
 
@@ -213,10 +225,7 @@ export async function writeCards({ text, words, known, languages, image, folders
       output_config: { format: { type: 'json_schema', schema: cardSchema(shelves) } },
     })
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new ServiceError(401, 'The Anthropic API key was rejected')
-    if (err instanceof Anthropic.RateLimitError) throw new ServiceError(429, 'Anthropic rate limit reached. Wait a minute, then try again')
-    if (err instanceof Anthropic.APIError) throw new ServiceError(502, `Anthropic API error ${err.status}: ${err.message}`)
-    throw err
+    throw claudeError(err)
   }
 
   if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to write cards for this text')
@@ -303,10 +312,7 @@ export async function rewriteSentence({ greek, article, translation, current, ap
       output_config: { format: { type: 'json_schema', schema: SENTENCE_SCHEMA } },
     })
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new ServiceError(401, 'The Anthropic API key was rejected')
-    if (err instanceof Anthropic.RateLimitError) throw new ServiceError(429, 'Anthropic rate limit reached. Wait a minute, then try again')
-    if (err instanceof Anthropic.APIError) throw new ServiceError(502, `Anthropic API error ${err.status}: ${err.message}`)
-    throw err
+    throw claudeError(err)
   }
   if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to write a sentence for this word')
   const block = message.content.find(b => b.type === 'text')
@@ -362,10 +368,7 @@ export async function rethinkSubject({ greek, translation, current, apiKey }: Re
       output_config: { format: { type: 'json_schema', schema: SUBJECT_SCHEMA } },
     })
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new ServiceError(401, 'The Anthropic API key was rejected')
-    if (err instanceof Anthropic.RateLimitError) throw new ServiceError(429, 'Anthropic rate limit reached. Wait a minute, then try again')
-    if (err instanceof Anthropic.APIError) throw new ServiceError(502, `Anthropic API error ${err.status}: ${err.message}`)
-    throw err
+    throw claudeError(err)
   }
   if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to suggest a picture for this word')
   const block = message.content.find(b => b.type === 'text')
