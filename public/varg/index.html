@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head><base href="/varg/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Varg MX 1.0 torque map</title>
+<meta name="description" content="Tightening torque for every bolt on a Stark VARG MX 1.0. Turn the bike, tap a bolt and read the Nm.">
+<link rel="canonical" href="https://www.sumska.io/varg">
+<meta property="og:title" content="Varg MX 1.0 torque map">
+<meta property="og:description" content="Tightening torque for every bolt on a Stark VARG MX 1.0. Turn the bike, tap a bolt and read the Nm.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.sumska.io/varg">
+<meta property="og:image" content="https://www.sumska.io/varg/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#cf2318,#7d130c);--deep:light-dark(#a81910,#5e0d07);--bg:light-dark(#fff,#170d0c);--ink:light-dark(#17100f,#f7eeec);--soft:light-dark(#f6e9e7,#2a1816);--mute:light-dark(#6a5552,#c0a6a2);--line:light-dark(#e3cfcc,#46302d);--hot:light-dark(#b81c12,#ff8a7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--red);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;position:relative}
+h1,h2,h3,.big{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#pic{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.pin,.hot{position:absolute;transform:translate(-50%,-50%);z-index:1;border:2px solid #17100f;background:#fff;color:#17100f;font:700 15px/1 "Barlow Semi Condensed",sans-serif;padding:0}
+.pin{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.hot{border-radius:18px;padding:8px 12px;white-space:nowrap}
+.pin.ap{border-style:dashed}.pin:hover{background:#ffd9d4}
+.pin.on{z-index:3;background:#17100f;color:#fff;border-color:#fff;box-shadow:0 0 0 4px #17100f}
+.med .pin{width:24px;height:24px;font-size:12px}
+.far .pin{width:13px;height:13px;font-size:0;border-width:1.5px}
+#top{position:absolute;inset:0 0 auto;z-index:4;color:#fff;background:var(--red);padding:12px 16px 0;pointer-events:none}#top>*>*{pointer-events:auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+h1{font-size:28px;margin-right:auto}
+.seg{display:flex;background:var(--deep);border-radius:8px;padding:3px}
+.seg button{border:0;background:none;color:#fff;min-height:38px;padding:0 11px;border-radius:6px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:#17100f}
+#all{min-height:44px;border:0;border-radius:8px;background:#17100f;color:#fff;font-weight:600;padding:0 14px}
+#chips{display:flex;gap:12px;align-items:center}#side{display:flex;gap:6px;flex:none;padding-right:12px;border-right:1.5px solid #ffffff70}#zones{flex:1;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;scrollbar-width:none}
+#chips button{flex:none;border:1.5px solid #ffffff90;background:var(--red);color:#fff;border-radius:22px;min-height:44px;padding:0 14px;font-weight:600}
+#chips button[aria-pressed=true]{background:#fff;color:#17100f;border-color:#fff}
+
+#panel{position:absolute;z-index:6;inset:0 0 0 auto;width:min(360px,46vw);background:var(--bg);display:flex;flex-direction:column;transform:translateX(102%);visibility:hidden;transition:transform .26s ease-out,visibility .26s}
+#panel.open{transform:none;visibility:visible}
+#ph{display:flex;align-items:center;gap:8px;padding:12px 12px 0 20px}#tabs{display:flex;gap:20px;margin-right:auto}#tabs button{border:0;border-bottom:3px solid transparent;background:none;min-height:44px;padding:0;font-weight:600;color:var(--mute)}#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--hot)}#tabs button:disabled{opacity:.45}
+.sub{color:var(--mute);font-weight:600;margin:6px 0 2px}#loc{display:block;width:100%;aspect-ratio:890/562;background:var(--red);border-radius:10px;margin:14px 0}
+.ic{width:44px;height:44px;border:0;border-radius:8px;background:var(--soft);font-size:20px;line-height:1}
+#pb{flex:1;overflow-y:auto;padding:6px 20px 20px;overscroll-behavior:contain}
+#pb h2{font-size:28px}.big{font-size:88px;font-weight:700;margin:10px 0 0;white-space:nowrap}.big small{font-size:.36em;margin-left:.15em}.alt{color:var(--mute);margin:0 0 12px}
+dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;border-top:1px solid var(--line);padding:9px 0}dt{color:var(--mute)}dd{margin:0;font-weight:500}
+#pf{padding:12px 20px 16px;border-top:1px solid var(--line);display:flex;gap:8px}
+#pf .ic{height:48px;flex:1}
+#pb ol,#pb ul{padding-left:20px;margin:8px 0}#pb li{margin-bottom:5px}#pb a{color:var(--hot)}#pb h3{font-size:20px;color:var(--hot);padding:20px 0 6px}
+#q{width:100%;min-height:46px;border:1.5px solid var(--mute);border-radius:8px;background:var(--bg);padding:0 14px;font-size:16px;margin-top:6px}
+.row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.row .go{flex:1;display:flex;gap:10px;justify-content:space-between;align-items:center;min-height:46px;border:0;background:none;text-align:start;padding:4px}
+.row .go:hover,.row.on{background:var(--soft)}.row b{font:700 19px/1 "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+@media(max-width:600px){#top{padding:10px 12px 0}#chips{flex-direction:column;align-items:stretch;gap:0;padding-top:8px}#side{border:0;padding:0;position:absolute;right:12px;top:42px}#model button{padding:0 8px}h1{font-size:22px}.bar{gap:8px}#hint{font-size:14px}#all{position:fixed;left:16px;right:16px;bottom:48px;min-height:50px}.seg button{padding:0 9px}
+#panel{inset:auto 0 0;width:auto;height:58%;border-radius:16px 16px 0 0;transform:translateY(102%)}#panel.list{height:86%}.big{font-size:64px;margin-top:4px}#pb h2{font-size:24px}}
+@media(max-height:500px){.big{font-size:56px}}
+
+.spin #stage{cursor:ew-resize}#stage:active{cursor:grabbing}
+#ground{position:absolute;left:0;right:0;bottom:0;background:var(--deep);display:none}.spin #ground{display:block}
+#turn{position:absolute;z-index:3;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:center;gap:12px;color:#fff;pointer-events:none}#turn button{pointer-events:auto;width:52px;height:48px;border:0;border-radius:24px;background:#fff;color:#17100f;font-size:20px;font-weight:700}#turn span{font-weight:600;min-width:150px;text-align:center}
+#side:empty{display:none}.pin:focus-visible{outline-color:#fff}.pin{box-shadow:0 1px 5px #0006}
+#loc{position:relative;overflow:hidden;aspect-ratio:1500/1080;margin:14px 0}#loc img{position:absolute;inset:0;width:100%;height:100%}#loc i{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:7px solid #17100f;box-shadow:0 0 0 3px #fff}
+.nop{color:var(--mute)}
+#bg{position:absolute;left:-60px;top:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(40px);pointer-events:none;opacity:0}body:not(.spin) #pic{-webkit-mask:linear-gradient(90deg,#0000,#000 3%,#000 97%,#0000),linear-gradient(#0000,#000 3%,#000 97%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 3%,#000 97%,#0000) intersect,linear-gradient(#0000,#000 3%,#000 97%,#0000)}.spin #bg{display:none}
+@media(max-width:600px){#turn{bottom:112px}h1{font-size:20px!important}#model button{padding:0 6px!important}.bar{flex-wrap:nowrap!important}#side{position:static!important;padding:0 2px!important}#chips{padding-top:8px!important}}
+@media(max-width:600px){#all{bottom:40px!important;box-shadow:0 0 0 1px #0a0a0b}}
+/* black and gold */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--gold:#d6b36c;--red:#0a0a0b;--deep:#0a0a0b;--bg:#0f0f10;--ink:#f4f0e7;--soft:#1c1b19;--mute:#a79f8f;--line:#2c2924;--hot:#d6b36c}
+body{font-family:Jost,'Century Gothic',Futura,system-ui,sans-serif;font-weight:400;background:#0a0a0b}
+h1,h2,h3,.big,.pin,.row b{font-family:inherit!important}
+h1{font-weight:300;font-size:28px;color:var(--ink)}#pb h2{font-weight:400;font-size:27px;line-height:1.15}#pb h3{font-weight:500;font-size:18px}
+#stage,body:not(.spin) #stage{background:radial-gradient(ellipse 60% 56% at 50% 56%,#4b463c 0,#38342d 36%,#1d1b18 70%,#0a0a0b 100%)}
+.spin #ground{display:none}
+#top{background:#0a0a0b;border-bottom:1px solid #d6b36c55}
+.seg{background:none;border:1px solid #d6b36c66;border-radius:24px;padding:2px}.seg button{border-radius:22px;font-weight:400;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#0a0a0b;font-weight:500}
+#chips button{background:none;border:1px solid #ffffff2e;color:var(--ink);font-weight:400}#chips button:hover{border-color:var(--gold)}
+#chips button[aria-pressed=true]{background:none;border-color:var(--gold);color:var(--gold);font-weight:500}#side{border-color:#ffffff2e!important}
+#all{background:var(--gold);color:#0a0a0b;font-weight:500;border-radius:24px;padding:0 20px}
+.pin{background:var(--gold);color:#0a0a0b;border:1.5px solid #0a0a0b;font-weight:500;box-shadow:0 0 0 1px #d6b36c,0 2px 6px #000a}
+.pin.ap{background:#0a0a0b;color:var(--gold);border:1.5px dashed var(--gold);box-shadow:0 2px 6px #000a}
+.pin:hover{background:#ecd298;color:#0a0a0b}.pin.on,.pin.on:hover{background:#fff;color:#0a0a0b;border-color:#0a0a0b;box-shadow:0 0 0 3px var(--gold),0 0 18px #d6b36c}
+#turn{color:var(--ink)}#turn button{background:#0a0a0bcc;border:1px solid var(--gold);color:var(--gold);font-weight:400}#turn span{font-weight:400}
+#panel{border-left:1px solid #d6b36c55}#tabs button{font-weight:400}#tabs button[aria-selected=true]{color:var(--gold);border-width:0 0 1.5px;font-weight:500}
+.big{font-weight:300!important;color:var(--gold);font-size:92px}.big small{color:var(--mute)}.sub{font-weight:400}
+.ic{background:none;border:1px solid #ffffff2e;color:var(--ink)}.ic:hover{border-color:var(--gold);color:var(--gold)}
+#q{border:1px solid #d6b36c66;border-radius:24px}.row b{font-weight:400;color:var(--gold)}.row.on{background:var(--soft)}dd{font-weight:400}
+#loc{background:radial-gradient(ellipse 65% 62% at 50% 56%,#4b463c,#312d27 48%,#131211 100%);border-radius:4px}#loc i{background:#0a0a0b;border:7px solid var(--gold);box-shadow:0 0 0 2px #0a0a0b}
+@media(max-width:600px){h1{font-size:23px!important;font-weight:300}.big{font-size:68px}#panel{border-left:0;border-top:1px solid #d6b36c88}#top{padding-bottom:2px}}
+</style></head><body>
+<div id="stage"><div id="ground"></div><img id="pic" src="img/s7.webp" alt="Stark VARG MX 1.0, photo"></div>
+<header id="top"><div class="bar"><h1>Varg MX 1.0 torque map</h1>
+<button id="all">Search bolts</button></div>
+<div id="chips"><div id="side" role="group" aria-label="Side of the bike"></div><div id="zones" role="group" aria-label="Area"></div></div></header>
+<div id="turn"><button id="tl" aria-label="Turn left">←</button><span id="tt">Drag to turn the bike</span><button id="tr" aria-label="Turn right">→</button></div>
+<aside id="panel" aria-label="Bolt specs"><div id="ph"><div id="tabs" role="tablist"><button role="tab" data-t="bolt">Specs</button><button role="tab" data-t="list">All bolts</button></div><button class="ic" id="x" aria-label="Close">✕</button></div>
+<div id="pb"></div><div id="pf"><button class="ic" id="prev" aria-label="Previous bolt">←</button><button class="ic" id="next" aria-label="Next bolt">→</button></div></aside>
+<script>
+{
+const $=i=>document.getElementById(i);
+// photos: size in px and pins per bolt as [x, y, 1 if the bolt itself is hidden]
+const V={"dock":{"w":1500,"h":886,"p":{"dock":[[377,382],[404,606],[919,335],[940,561]]}},"barL":{"w":1500,"h":587,"p":{"hbmc":[[758,110]],"sw":[[608,273,1]],"lev":[[685,375]],"banjo":[[944,281]]}},"barR":{"w":1500,"h":741,"p":{"hbmc":[[471,185]],"thr":[[693,170,1]],"clip":[[796,145,1]],"lev":[[615,505]],"banjo":[[284,432]]}},"clamp":{"w":1500,"h":531,"p":{"tc":[[138,367],[175,438],[1368,195],[1342,273]],"cap":[[756,180]],"stem":[[804,344]]}},"noseL":{"w":1500,"h":1339,"p":{"tc":[[639,208],[611,309],[146,920]],"cf":[[690,378]],"plate":[[248,227,1]],"fend":[[227,815,1]],"spf":[[356,1253,1]],"vcu":[[713,594,1]],"vcus":[[853,702,1]]}},"noseR":{"w":1416,"h":1500,"p":{"tc":[[621,193],[663,302],[1241,921],[1281,1029]],"cf":[[559,474]],"plate":[[1041,250,1]],"fend":[[1177,823,1]],"spf":[[937,1364,1]],"vcu":[[583,708,1]],"vcus":[[458,812,1]]}},"midR":{"w":1500,"h":1175,"p":{"sps":[[425,612]],"spt":[[508,570,1]],"spb":[[520,972,1]],"peg":[[579,1053,1]],"skid":[[1336,726]],"cov":[[584,598],[742,542],[885,732],[898,888],[827,1036],[656,1040],[563,761],[567,831]],"oilc":[[616,715]],"brace":[[910,771]]}},"midL":{"w":1500,"h":1193,"p":{"sps":[[1130,604]],"spt":[[1035,541,1]],"swa":[[931,882]],"swc":[[904,931,1]],"spb":[[891,1013,1]],"peg":[[967,1013,1]],"skid":[[185,666]],"chg":[[891,357,1]],"fsp":[[789,846]],"cov":[[822,516],[667,612],[924,682],[730,742]],"inv":[[808,270],[747,351],[592,571]],"brace":[[616,726],[665,780]]}},"rearR":{"w":1470,"h":1500,"p":{"raxle":[[740,882]],"rdisc":[[710,718],[606,810],[634,938],[761,981],[781,657]]}},"rearL":{"w":1430,"h":1500,"p":{"spk":[[620,797],[803,821],[865,977],[761,1092],[587,1067]],"cg":[[431,1129,1]]}},"frontF":{"w":827,"h":1258,"p":{"line":[[627,311],[721,317]],"fclamp":[[143,1067],[196,1067],[592,1081],[643,1079]]}},"frontR":{"w":931,"h":862,"p":{"fclamp":[[530,485]]}},"frontL":{"w":722,"h":629,"p":{"faxle":[[376,385]],"fclamp":[[385,349]],"cal":[[489,328]],"fdisc":[[331,408],[300,363],[332,312],[431,402]],"line":[[491,126]]}},"tail":{"w":722,"h":699,"p":{"mud":[[448,402,1]],"lrf":[[314,303,1]],"spr":[[268,180,1]]}},"linkR":{"w":908,"h":1374,"p":{"sps":[[547,695]],"spt":[[654,640,1]],"spb":[[669,1158,1]],"peg":[[745,1263,1]],"sht":[[712,157]],"shb":[[530,861,1]],"rad":[[318,1148]],"ram":[[233,1065,1]],"ral":[[221,1211,1]],"rarev":[[402,1054,1]],"pull":[[509,1214]]}},"linkL":{"w":815,"h":1397,"p":{"sps":[[338,744]],"spt":[[216,662,1]],"swa":[[82,1102]],"swc":[[47,1166,1]],"spb":[[29,1271,1]],"peg":[[128,1271,1]],"sht":[[208,105]],"shb":[[385,869,1]],"rad":[[569,1189]],"cs":[[361,1230,1]]}},"s0":{"w":1500,"h":1080,"bb":[465,22,570,1040],"p":{}},"s1":{"w":1500,"h":1080,"bb":[386,22,728,1040],"p":{}},"s2":{"w":1500,"h":1080,"bb":[237,22,1026,1040],"p":{}},"s3":{"w":1500,"h":1080,"bb":[30,183,1440,879],"p":{"tc":[[684,326]],"cf":[[644,361]],"skid":[[702,703]],"sps":[[990,668]],"swa":[[931,754]],"rad":[[1044,774]],"spk":[[1268,762]],"faxle":[[315,890]],"cal":[[409,844]],"fdisc":[[256,872]],"line":[[409,682]],"hbmc":[[710,245]],"dock":[[663,219,1]],"fend":[[538,438,1]],"sht":[[966,535,1]],"mud":[[1064,675,1]]}},"s4":{"w":1500,"h":1080,"bb":[120,22,1259,1040],"p":{}},"s5":{"w":1500,"h":1080,"bb":[261,22,978,1040],"p":{}},"s6":{"w":1500,"h":1080,"bb":[520,22,459,1040],"p":{}},"s7":{"w":1500,"h":1080,"bb":[30,137,1440,925],"p":{"tc":[[1066,267]],"cf":[[1001,308]],"sps":[[655,653]],"skid":[[953,659]],"rad":[[581,785]],"raxle":[[288,874]],"rdisc":[[235,838]],"fclamp":[[1328,764]],"dock":[[1004,200,1]],"thr":[[1071,171,1]],"sht":[[696,502,1]],"peg":[[718,799,1]],"mud":[[544,629,1]],"fend":[[1154,372,1]]}},"s8":{"w":1500,"h":1080,"bb":[452,22,595,1040],"p":{}}};
+// area: name, photos by side, point on the whole bike seen from the left and right (1500 x 1080)
+const Z=[['all','Whole bike'],['bars','Handlebar',{l:'barL',r:'barR'}],['dock','Docking station',{l:'dock'}],['clamp','Triple clamp',{l:'clamp'}],['nose','Shrouds',{l:'noseL',r:'noseR'}],['front','Front wheel',{l:'frontL',f:'frontF',r:'frontR'}],['mid','Side plates and pegs',{l:'midL',r:'midR'}],['motor','Motor',{l:'midL',r:'midR'}],['link','Shock and linkage',{l:'linkL',r:'linkR'}],['tail','Tail',{r:'tail'}],['rear','Rear wheel',{l:'rearL',r:'rearR'}],['none','Not on the bike in the photos']];
+const SN={l:'Left',r:'Right',f:'Front',b:'Rear'},AT={l:3,r:7,f:0,b:6},FN=['Front','Front left','Front left','Left side','Rear left','Rear left','Rear','Right side','Front right'];
+const CAT='Value from Stark\'s parts catalogue, noted down by an owner. It is not in the owner manual.',VID='Value from an owner\'s notes on Stark\'s videos. It is not in the owner manual.';
+const VD='Value from Stark\'s assembly video, noted down by an owner. It is not in the manual table.',MX='';
+// id, name, area, [torque in Nm], note
+const B=[
+['dock','Docking station bolts','dock',[30],'Four bolts inside the docking station. They also hold the handlebar clamps.'],
+['sw','Control switch bolt','bars',[5],'Clamp bolt under the switch pod. The Spanish MX 1.0 manual says 2.5 Nm.'],
+['hbmc','Hand brake master cylinder clamp','bars',[6],'Two bolts on each brake clamp, left and right.'],
+['thr','Throttle bolt','bars',[3],'On the throttle housing. The Spanish MX 1.0 manual says 2.5 Nm.'],
+['lev','Brake lever pivot bolt','bars',['?'],'Holds the lever to the master cylinder. No Stark document I found gives a torque for the standard bolt. The lever must swing freely and spring back, so ask Stark for the value. Stark lists 9 Nm for a different, longer bolt that comes with its hand guards.'],
+['banjo','Brake hose banjo bolt','bars',[25],'Hydraulic hose fitting. Opening it means new copper washers and bleeding the brake. '+CAT],
+['tc','Triple clamp bolts','clamp',[20],'Eight bolts: two per leg on the upper clamp, two on the lower. 20Nm is engraved on the upper clamp of this MX 1.0. No Stark manual lists it, so read the number on your own clamp.'],
+['cap','Steering head cap','clamp',[12],'12Nm is engraved around the cap. It does not set the bearing preload: if the steering has play or binds, that needs a separate adjustment. '+CAT],
+['stem','Steering stem pinch bolt','clamp',[25],'Clamps the upper triple clamp to the steering stem. It has a faint engraving next to it that fits 25Nm. '+CAT],
+['hbm','Handlebar mount nuts','clamp',[35],'Under the upper clamp, so not visible in the photos. '+CAT],
+['conn','Connectors box bolts','clamp',[10],'Behind the front number plate, so not visible in the photos.'],
+['cf','Carbon fiber spoiler bolts','nose',[3],'Upper bolt on each side. Owner manuals say 3 Nm, but a Stark assembly sheet is reported to give 8 Nm for this mount. Start with 3 and ask Stark if it works loose.'],
+['spf','Spoiler assembly, front bolts','nose',[5],'Two per side, underneath the front edge of the shroud.'],
+['plate','Front number plate bolt','nose',[8],'Single bolt behind the number plate.'],
+['fend','Front fender bolts','nose',[8],'Four bolts from the inside of the fender, under the lower clamp.'],
+['vcu','VCU center bolts','nose',[5],'Vehicle control unit, behind the steering head under the carbon. The MX 1.0 manual lists all VCU bolts at 5 Nm.'],
+['faxle','Front axle lock','front',[35],'Tighten before the fork clamp bolts.'],
+['fclamp','Fork axle clamp bolts','front',[15],'Two on each fork leg, last step of fitting the wheel.'],
+['cal','Front brake caliper bolts','front',[25],'Two bolts on the left fork leg.'],
+['fdisc','Front brake disc bolts','front',[14],'Disc to hub.'],
+['line','Fork brake line bracket screws','front',[3],'Two screws that hold the hose to the left fork guard.'],
+['sps','Spoiler assembly, side bolts','mid',[20],'The bolt through the lower corner of the side panel, one per side. This is not the side plate bolt, which is 45 Nm.'],
+['spt','Side plate, top bolt','mid',[45],'Top of the metal plate, behind the plastic. Do not mix it up with the panel bolt next to it, which is 20 Nm. '],
+['spb','Side plate, bottom bolt','mid',[40],'Low on the metal plate, near the foot peg. Stark\'s parts catalogue lists 45 Nm for this bolt, the owner manual says 40.'],
+['swa','Swingarm axle','mid',[45],'Main swingarm pivot. Tighten it before the clamp bolt.'],
+['swc','Swingarm clamp bolt','mid',[35],'Pinch bolt that grips the axle, left side plate. '],
+['peg','Foot peg pin','mid',[20],'Pivot pin, both sides.'],
+['fsp','Front sprocket bolt','motor',[80],'Steel bolt in the middle of the front sprocket. Titanium bolts from other brands use a lower value. '+CAT],
+['cov','Motor cover bolts','motor',[5],'Left and right covers. The two lower ones on the left also hold the sprocket guard. '+CAT],
+['oilc','Right motor cover cap','motor',[5],'Round cap on the right cover. '+VID],
+['inv','Inverter cover screws','motor',['?'],'High voltage behind this cover, so leave it to Stark or a dealer. I found no published torque.'],
+['brace','Frame brace bolts','motor',['?'],'Bolts at the lower end of the black frame brace. Stark lists 45 Nm for the frame-to-motor bolts and 40 Nm for the battery bottom shaft nut, but I could not confirm which one is which here. Structural, so ask Stark first.'],
+['bat','Battery mounting bolts and shaft nuts','motor',[40],'Front mounting bolts, top shaft nut and bottom shaft nut are all 40 Nm in Stark workshop sheet 07.005.01. Mostly hidden in the photos.'],
+['skid','Skid plate bolts','mid',[15],'One on each side of the battery, more underneath.'],
+['chg','Charging port bolts','motor',[5],'Behind the silver charging cap. First-generation bikes have the port on the rear subframe.'],
+['sht','Shock, top nut','link',[40],'With the bike standing on its own weight, tighten the top nut first, then the bottom.'],
+['shb','Shock, bottom nut','link',[40],'Shock to rocker arm. Tighten it after the top nut, with the bike on its own weight.'],
+['rad','Rocker arm, shaft lids','link',[5],'The round caps on the swingarm, one per side.'],
+['ram','Rocker arm, main shaft','link',[60],'Behind the round cap.'],
+['ral','Rocker arm, lock nut','link',[60],'Behind the round cap. Locks the main shaft.'],
+['rarev','Rocker arm, reverse lock nut','link',[5],'Behind the round cap, reverse thread.'],
+['pull','Pull rod nuts','link',[60],'Rod between the rocker arm and the frame, under the swingarm.'],
+['cs','Chain slider bolts','link',[5],'Two screws, plastic slider under the front of the swingarm.'],
+['spr','Spoiler assembly, rear center bolt','tail',[8],'One bolt from underneath the rear fender. It also holds the seat.'],
+['lrf','Lower rear fender bolts','tail',[5],'Under the rear fender.'],
+['mud','Mud flap screws','tail',[3],'One on each side, where the flap meets the fender.'],
+['raxle','Rear axle lock','rear',[80],'Highest torque on the bike. Set chain tension first.'],
+['spk','Rear sprocket bolts','rear',[35],'Sprocket to hub.'],
+['rdisc','Rear brake disc bolts','rear',[14],'Disc to hub.'],
+['ssb','Side stand bracket bolts','none',[20],'Older MX manuals printed 5 Nm.'],
+['ssl','Side stand leg bolt','none',[35],'Older MX manuals printed 15 Nm.'],
+['bpp','Brake pedal, peg bolts','none',[5],'Tip of the foot brake pedal.'],
+['bps','Brake pedal, sway bolts','none',[20],'Foot brake pedal pivot.'],
+['bpl','Brake pedal, link bolts','none',[10],'Foot brake pedal to master cylinder.'],
+['fbmc','Foot brake master cylinder bolts','none',[10],'Behind the right side plate.']
+].map(a=>({id:a[0],n:a[1],z:a[2],v:a[3],w:a[4]})),by=Object.fromEntries(B.map(b=>[b.id,b]));
+let vwTmp='',S={m:0,z:'all',s:'r',f:7,b:null,q:''},P='',man=false,z0='',top0=0,cur=[0,0,1],raf=0,vw='';
+const NM=b=>b.v[S.m]==='?'?'?':b.v[S.m]+' Nm',st=$('stage'),pn=$('panel'),low=()=>innerWidth<=600,has=b=>b.v[S.m]!=null,zone=z=>Z.find(a=>a[0]===z);
+const spin=()=>S.z==='all',view=()=>{if(spin())return 's'+S.f;const p=zone(S.z)[2];return p[S.s]||Object.values(p)[0]};
+const free=()=>{const W=st.clientWidth,H=st.clientHeight,o=!!P;return {W,H,x:12,y:($('top').hidden?0:$('top').offsetHeight)+(spin()?8:0),r:W-12-(o&&!low()?pn.offsetWidth:0),b:H-(low()?o?pn.offsetHeight+10:spin()?172:102:spin()?74:0)}};
+function fit(v){const f=free(),o=V[v],b=spin()?(o.p.tc?[20,20,1460,1050]:[0,10,1500,1060]):[0,0,o.w,o.h],k=Math.min((f.r-f.x)/b[2],Math.max(60,f.b-f.y)/b[3],spin()?9:1.6);return [f.x+(f.r-f.x-b[2]*k)/2-b[0]*k,f.y+(f.b-f.y-b[3]*k)/2-b[1]*k,k]}
+// zoom to one bolt, without leaving the photo
+function near(b){vwTmp=view();const o=V[vwTmp],L=o.p[b.id],t=fit(view());if(!L||spin())return t;const f=free(),k=Math.max(t[2],Math.min(1.25,t[2]*1.7)),x=L.reduce((a,p)=>a+p[0],0)/L.length,y=L.reduce((a,p)=>a+p[1],0)/L.length,cl=(c,a,e,w)=>w*k<=e-a?a+(e-a-w*k)/2:Math.min(a,Math.max(e-w*k,c));
+ return [cl((f.x+f.r)/2-x*k,f.x,f.r,o.w),cl((f.y+f.b)/2-y*k,f.y,f.b,o.h),k]}
+function place(){const [x,y,k]=cur;$('pic').style.transform=`translate(${x}px,${y}px) scale(${k})`;$('ground').style.top=y+1000*k+'px';
+ st.className=spin()?(k<.42?'far':k<1?'med':''):k<.12?'far':k<.62?'med':'';
+ for(const p of st.querySelectorAll('.pin')){const q=V[vw].p[p.dataset.id][p.dataset.i];p.style.left=x+q[0]*k+'px';p.style.top=y+q[1]*k+'px'}}
+function fly(jump,t){cancelAnimationFrame(raf);const a=cur;t=t||fit(vw);man=false;if(jump||matchMedia('(prefers-reduced-motion:reduce)').matches){cur=t;return place()}
+ const t0=performance.now();(function g(n){const q=Math.min(1,Math.max(0,(n-t0)/280)),e=1-(1-q)**3;cur=t.map((v,i)=>a[i]+(v-a[i])*e);place();if(q<1)raf=requestAnimationFrame(g)})(t0)}
+function draw(keep,t){
+ const v=view(),nw=v!==vw,o=V[v],wasSpin=vw[0]==='s';vw=v;
+ 
+ const sx=$('zones').scrollLeft;$('zones').innerHTML=Z.filter(z=>z[0]!=='none').map(z=>`<button data-z="${z[0]}" aria-pressed="${z[0]===S.z}">${z[1]}</button>`).join('');$('zones').scrollLeft=sx;
+ const sd=spin()?['l','r','f','b']:Object.keys(zone(S.z)[2]);$('side').innerHTML=sd.length<2?'':sd.map(s=>`<button data-v="${s}" aria-pressed="${spin()?S.f===AT[s]:zone(S.z)[2][s]===v}">${SN[s]}</button>`).join('');
+ document.body.className=spin()?'spin':'';$('turn').hidden=!spin()||(!!P&&low());$('tt').textContent=FN[S.f];
+ if(nw){$('pic').src=`img/${v}.webp`;if(!spin())0;$('pic').style.width=o.w+'px';$('pic').style.height=o.h+'px';$('pic').alt=spin()?'Stark VARG MX 1.0, '+FN[S.f].toLowerCase():zone(S.z)[1]+' of a Stark VARG MX 1.0'}
+ st.querySelectorAll('.pin').forEach(p=>p.remove());
+ st.insertAdjacentHTML('beforeend',B.filter(b=>has(b)&&o.p[b.id]).map(b=>o.p[b.id].map((q,i)=>`<button class="pin${q[2]?' ap':''}${b.id===S.b?' on':''}" data-id="${b.id}" data-i="${i}" ${i?'tabindex="-1"':''} aria-label="${b.n}, ${NM(b)}">${b.v[S.m]}</button>`).join('')).join(''));
+ panel();if(keep&&(!nw||(spin()&&wasSpin)))place();else fly(nw&&!(spin()&&wasSpin),t);}
+// where an area sits on the whole-bike photo
+const SPOT={l:{},r:{}};for(const [s,f] of [['l','s3'],['r','s7']])for(const [k,L] of Object.entries(V[f].p))SPOT[s][k]=L[0];
+const AREA={bars:'hbmc',dock:'dock',clamp:'tc',nose:'cf',front:'faxle',mid:'sps',link:'rad',motor:'swa',tail:'mud',rear:'spk'},AREAR={motor:'peg',bars:'thr',front:'fclamp',rear:'raxle'};
+function panel(){pn.className=(P?'open ':'')+(P==='list'?'list':'');$('top').hidden=!!P&&low();$('top').style.paddingRight=P&&!low()?pn.offsetWidth+16+'px':'';$('pf').style.display=P==='bolt'?'':'none';
+ for(const x of $('tabs').children){x.setAttribute('aria-selected',x.dataset.t===P);if(x.dataset.t==='bolt')x.disabled=!S.b}
+ if(P==='list')return listUI();if(!P||!S.b)return;
+ const b=by[S.b],v=b.v[S.m],q=(V[vw].p[b.id]||[])[0],s=S.s==='r'||S.f===8?'r':'l',p=b.z==='none'?null:SPOT[s][b.id]||SPOT[s][s==='r'&&AREAR[b.z]||AREA[b.z]];
+ $('pb').innerHTML=`<p class="sub">${zone(b.z)[1]}</p><h2>${b.n}</h2><div class="big">${v==null?'–':v==='?'?'?':v+'<small>Nm</small>'}</div><p class="alt">${v==null?'':v==='?'?'No confirmed value. Ask Stark.':'VARG MX 1.0'}</p>${p?`<div id="loc" role="img" aria-label="Where it is on the bike"><img src="img/${s==='r'?'s7':'s3'}.webp" alt=""><i style="left:${p[0]/15}%;top:${p[1]/10.8}%"></i></div>`:''}<p>${b.w}</p><dl>`+[
+  ['Wrench',v==null||v==='?'?'':v<20?'¼″ torque wrench (2–26 Nm)':v<=26?'¼″ or ⅜″ torque wrench':'⅜″ torque wrench (20–120 Nm)'],
+  ['Position',b.z==='none'?'':!q?'Not visible in the photos':q[2]?'Hidden here, so the pin shows roughly where':'']
+  ].filter(r=>r[1]).map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')+'</dl>'+
+  (b.id==='faxle'||b.id==='fclamp'?'<h3>Front axle, in order</h3><ol><li>Fit the axle, then snug the right fork clamp bolts.</li><li>Axle lock: 35 Nm.</li><li>Loosen the right clamp bolts again.</li><li>Spin the wheel and pump the front brake.</li><li>Clamp bolts on both legs: 15 Nm.</li></ol>':'')}
+function listUI(){if(!$('q')){$('pb').innerHTML=`<input id="q" type="search" placeholder="Search, e.g. axle or 35" aria-label="Search bolts" autocomplete="off"><div id="rows"></div><h3>Before you trust a number</h3><ul><li>A torque engraved on the part counts too. If it disagrees with this map, ask Stark before tightening.</li><li>The photos show a real MX 1.0, Gen 2, retouched to look clean. They show where bolts are, not what condition a part should be in. These values are for the MX 1.0 only. The MX 1.2, EX and SM use lower torque on several structural bolts, so do not use this map for them.</li><li>A question mark means I found no confirmed torque.</li><li>Dashed pins mark bolts you cannot see in the photo, so the position is approximate.</li><li>Stark's schedule has bolts checked before and after every ride.</li></ul><p>Sources: <a href="https://assets.starkfuture.com/frontend-assets/cms/technical-documents/varg_owners_manual.pdf">Stark MX owner manual</a> (p. 72–74), Stark workshop sheet 07.005.01 and an <a href="https://madmike30.github.io/stark-varg-tutorials/">owner's library</a> of Stark videos and parts data. Not made by Stark Future.</p>`;
+  $('q').value=S.q;$('q').oninput=e=>{S.q=e.target.value;rows()}}rows()}
+function rows(){const q=S.q.trim().toLowerCase(),a=B.filter(has);
+ $('rows').innerHTML=Z.map(z=>{const r=a.filter(b=>b.z===z[0]&&(!q||(b.n+' '+z[1]).toLowerCase().includes(q)||String(b.v[S.m])===q));
+ return r.length?`<h3>${z[1]}</h3>`+r.map(b=>`<div class="row${b.id===S.b?' on':''}"><button class="go" data-id="${b.id}"><span>${b.n}</span><b>${NM(b)}</b></button></div>`).join(''):''}).join('')||'<p>No bolt matches. Try “axle”, “brake” or a number.</p>'}
+const sides=b=>Object.entries((zone(b.z)[2]||{})).filter(([,v])=>V[v].p[b.id]);
+function pick(id){const b=by[id];if(P==='list')top0=$('pb').scrollTop;if(!P)z0=S.z;S.b=id;const wasL=P==='list';P=wasL?'list':'';const _=0;$('pb').scrollTop=0;
+ if(b.z==='none'){P='bolt';return draw(1)}
+ const stay=!spin()&&!wasL&&V[vw].p[id];P='bolt';if(stay&&S.z!==b.z){pn.className='open';$('top').hidden=low();return draw(0,near(b))}
+ const L=sides(b);if(spin())S.s=[3,4,5,2,1].includes(S.f)?'l':[7,8].includes(S.f)?'r':S.s;S.z=b.z;
+ if(L.length){const clear=L.filter(([,v])=>!V[v].p[b.id][0][2]),c=clear.length?clear:L;if(!c.some(([s])=>s===S.s)&&!(clear.length===0&&L.some(([s])=>s===S.s)))S.s=c[0][0]}
+ pn.className='open';$('top').hidden=low();draw(0,near(b))}
+function zoneScroll(){const c=$('zones').querySelector('[aria-pressed=true]');if(c)$('zones').scrollLeft=c.offsetLeft-$('zones').offsetLeft-40}
+const shut=()=>{P='';S.b=null;if(z0&&!man)S.z=z0;z0='';draw(man)};
+const turn=d=>{S.f=(S.f+d+9)%9;S.s=[1,2,3,4,5].includes(S.f)?'l':[7,8].includes(S.f)?'r':S.s;draw(1)};
+$('tl').onclick=()=>turn(-1);$('tr').onclick=()=>turn(1);
+$('side').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset.v;if(spin()){S.f=AT[s];if(s==='l'||s==='r')S.s=s;return draw()}S.s=s;if(P==='bolt'&&S.b&&!V[view()].p[S.b]){P='';S.b=null}draw()};
+$('zones').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.z=b.dataset.z;if(spin())S.f=S.s==='r'?7:3;if(P==='bolt'&&S.b&&by[S.b].z!==S.z){P='';S.b=null}z0='';draw();zoneScroll()};
+const tab=k=>{P=k;panel();if(k==='list')$('pb').scrollTop=top0;draw(man)};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.t===P)return;if(P==='list')top0=$('pb').scrollTop;tab(b.dataset.t)};
+$('all').onclick=()=>{if(P==='list')return shut();if(!P)z0=S.z;$('pb').innerHTML='';tab('list');if(!low())$('q').focus()};$('x').onclick=shut;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&P)shut();if(e.target.tagName!=='INPUT'&&spin()&&/^Arrow(Left|Right)$/.test(e.key))turn(e.key==='ArrowRight'?1:-1)});
+const pt=new Map();let moved=0,pd=0,acc=0;
+const zoom=(k,cx,cy)=>{const m=fit(vw)[2];k=Math.min(4,Math.max(m*.8,k));cur=[cx-(cx-cur[0])*k/cur[2],cy-(cy-cur[1])*k/cur[2],k];man=true;place()};
+st.addEventListener('pointerdown',e=>{if(!pt.size){moved=0;acc=0}pt.set(e.pointerId,[e.clientX,e.clientY]);pd=0});
+st.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(pt.size===1&&!moved&&Math.hypot(dx,dy)<7)return;cancelAnimationFrame(raf);if(!moved){moved=1;try{st.setPointerCapture(e.pointerId)}catch(_){}}
+ pt.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pt.size===1){if(spin()&&cur[2]<fit(vw)[2]*1.25){acc+=dx;const s=Math.max(38,Math.min(90,st.clientWidth/14));if(Math.abs(acc)>s){turn(acc<0?1:-1);acc=0}return}man=true;cur=[cur[0]+dx,cur[1]+dy,cur[2]];return place()}
+ man=true;const [a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);cur=[cur[0]+dx/2,cur[1]+dy/2,cur[2]];if(pd)zoom(cur[2]*d/pd,(a[0]+b[0])/2,(a[1]+b[1])/2);pd=d});
+for(const n of ['pointerup','pointercancel'])addEventListener(n,e=>{pt.delete(e.pointerId);pd=0});
+st.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(raf);zoom(cur[2]*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX,e.clientY)},{passive:false});
+st.onclick=e=>{if(e.detail===0){const p=e.target.closest('.pin');if(p)pick(p.dataset.id);return}if(moved)return;
+ let m=30,id;for(const p of st.querySelectorAll('.pin')){const r=p.getBoundingClientRect(),d=Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY);if(d<m){m=d;id=p.dataset.id}}if(id)pick(id);else if(P)shut()};
+const step=d=>{const a=B.filter(has),i=a.findIndex(b=>b.id===S.b);pick(a[i<0?0:(i+d+a.length)%a.length].id)};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('pb').onclick=e=>{const g=e.target.closest('.go');if(g)pick(g.dataset.id)};
+const ro=new ResizeObserver(()=>{panel();if(vw)fly(1,S.b&&P==='bolt'?near(by[S.b]):0)});ro.observe(st);
+draw();
+// load the other angles so that turning is instant
+addEventListener('load',()=>{for(let i=0;i<9;i++)new Image().src=`img/s${i}.webp`});
+}
+</script></body></html>
