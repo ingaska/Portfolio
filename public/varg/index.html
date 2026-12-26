@@ -88,7 +88,7 @@ h1{font-weight:300;font-size:28px;color:var(--ink)}#pb h2{font-weight:400;font-s
 .pin:hover{background:#ecd298;color:#0a0a0b}.pin.on,.pin.on:hover{background:#fff;color:#0a0a0b;border-color:#0a0a0b;box-shadow:0 0 0 3px var(--gold),0 0 18px #d6b36c}
 #turn{color:var(--ink)}#turn button{background:#0a0a0bcc;border:1px solid var(--gold);color:var(--gold);font-weight:400}#turn span{font-weight:400}
 #panel{border-left:1px solid #d6b36c55}#tabs button{font-weight:400}#tabs button[aria-selected=true]{color:var(--gold);border-width:0 0 1.5px;font-weight:500}
-.big{font-weight:300!important;color:var(--gold);font-size:92px}.two{display:flex;gap:22px;align-items:flex-end;margin:0 0 14px}.two>div+div{border-left:1px solid var(--line);padding-left:22px}.two .big{font-size:72px}.two>div+div .big{font-size:52px;color:var(--ink)}.two a{display:inline-block;padding:6px 0;font-size:15px}.big small{color:var(--mute)}.sub{font-weight:400}
+.big{font-weight:300!important;color:var(--gold);font-size:92px}.two{display:flex;gap:22px;align-items:flex-end;margin:0 0 14px}.two>div+div{border-left:1px solid var(--line);padding-left:22px}.two .big{font-size:72px}.two>div+div .big{font-size:52px;color:var(--ink)}.two p{margin:2px 0 0;color:var(--mute);font-size:15px}#pb .src{display:block;border:1px solid #d6b36c55;border-radius:6px;margin:0 0 10px;color:var(--ink);text-decoration:none;overflow:hidden}#pb .src:hover{border-color:var(--gold)}.st{display:flex;justify-content:space-between;padding:7px 12px;font-size:14px;color:var(--gold);border-bottom:1px solid #d6b36c33}.st i{font-style:normal}.sr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 12px;font-size:16px;line-height:1.25}.sr b{font-weight:500}.sr span{color:var(--mute)}.sr em{font-style:normal;color:var(--gold);white-space:nowrap}.big small{color:var(--mute)}.sub{font-weight:400}
 .ic{background:none;border:1px solid #ffffff2e;color:var(--ink)}.ic:hover{border-color:var(--gold);color:var(--gold)}
 #q{border:1px solid #d6b36c66;border-radius:24px}.row b{font-weight:400;color:var(--gold)}.row.on{background:var(--soft)}dd{font-weight:400}
 #loc{background:radial-gradient(ellipse 65% 62% at 50% 56%,#4b463c,#312d27 48%,#131211 100%);border-radius:4px}#loc i{background:#0a0a0b;border:7px solid var(--gold);box-shadow:0 0 0 2px #0a0a0b}
@@ -109,7 +109,7 @@ const V={"dock":{"w":1500,"h":886,"p":{"dock":[[377,382],[404,606],[919,335],[94
 // area: name, photos by side, point on the whole bike seen from the left and right (1500 x 1080)
 const Z=[['all','Whole bike'],['bars','Handlebar',{l:'barL',r:'barR'}],['dock','Docking station',{l:'dock'}],['clamp','Triple clamp',{u:'clamp',v:'lowF',l:'lowL',r:'lowR'}],['nose','Shrouds',{l:'noseL',r:'noseR'}],['front','Front wheel',{l:'frontL',f:'frontF',r:'frontR'}],['mid','Side plates and pegs',{l:'midL',r:'midR'}],['motor','Motor',{l:'midL',r:'midR'}],['link','Shock and linkage',{l:'linkL',r:'linkR'}],['tail','Tail',{r:'tail'}],['rear','Rear wheel',{l:'rearL',r:'rearR'}],['none','Not on the bike in the photos']];
 const SN={l:'Left',r:'Right',f:'Front',b:'Rear'},CN={u:'Upper',v:'Lower front',l:'Lower left',r:'Lower right'},AT={l:3,r:7,f:0,b:6},FN=['Front','Front left','Front left','Left side','Rear left','Rear left','Rear','Right side','Front right'];
-const CAT='From Stark\'s own part page, which lists the MX 1.0. The manual does not include it.',VID='From Stark\'s gear oil sheet 07.019.06. The manual does not include it.';
+const CAT='The manual does not list this bolt.',VID='The manual does not list it.';
 
 // bolts where Stark gives a second value: [manual page, second value, where it is, link]
 const DOC='https://assets.starkfuture.com/frontend-assets/cms/technical-documents/',SHOP='https://starkfuture.com/parts-and-accessories/product/';
@@ -124,7 +124,35 @@ swc:[74,25,'Stark part page',SHOP+'m8x30-bolt'],
 spr:[74,10,'Stark part page',SHOP+'m6x32-t30-collar-bolt-for-seat-base'],
 rarev:[73,20,'Stark part page',SHOP+'rocker-arm-swingarm-threaded-insert'],
 faxle:[73,80,'Stark part page',SHOP+'wheel-shaft-lock-nut']};
-const ln=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+// the line of the manual's torque table for each bolt: page, part, bolt
+const MAN={
+fdisc:[72,'Brake discs','bolts'],rdisc:[72,'Brake discs','bolts'],bpp:[72,'Brake pedal','peg bolts'],bps:[72,'Brake pedal','sway bolts'],bpl:[72,'Brake pedal','link bolts'],cf:[72,'Carbon fiber spoiler','bolts'],cs:[72,'Chain slider','bolts'],chg:[72,'Charging port','bolts'],conn:[72,'Connectors box','bolts'],sw:[72,'Control switch','bolt'],dock:[72,'Docking station','bolts'],peg:[72,'Foot peg','pin'],line:[72,'Fork brake line bracket','screws'],
+fend:[73,'Front fender','bolts'],cal:[73,'Front brake caliper','bolts'],plate:[73,'Front number plate','bolt'],faxle:[73,'Front wheel axle','lock bolt'],fclamp:[73,'Front wheel axle','clamp bolts'],fbmc:[73,'Foot brake master cylinder','bolts'],hbmc:[73,'Hand brake master cylinder','clamp bolts'],lrf:[73,'Lower rear fender','bolts'],mud:[73,'Mud flap','screws'],pull:[73,'Pull rod','nuts'],raxle:[73,'Rear wheel axle','lock bolt'],spk:[73,'Rear wheel sprocket','bolts'],rarev:[73,'Rocker arm','reverse lock nut'],ram:[73,'Rocker arm','main shaft'],rad:[73,'Rocker arm','shaft lids'],ral:[73,'Rocker arm','lock nut'],
+sht:[74,'Shock','top nut'],shb:[74,'Shock','bottom nut'],spt:[74,'Side plates','top bolt'],spb:[74,'Side plates','bottom bolt'],ssb:[74,'Side stand','bracket bolts'],ssl:[74,'Side stand','leg bolt'],skid:[74,'Skid plate','bolts'],spr:[74,'Spoiler assembly','rear center bolt'],sps:[74,'Spoiler assembly','side bolts'],spf:[74,'Spoiler assembly','front bolts'],swa:[74,'Swingarm','axle'],swc:[74,'Swingarm','clamp bolt'],thr:[74,'Throttle','bolt'],vcu:[74,'VCU','bolts']};
+// other Stark sources: [title, link, part, bolt, value]
+const SRC={
+sw:[['Stark sheet 06.010.01, p. 5',TWO.sw[3],'Control switch','clamp bolt',3]],
+conn:[['Stark sheet 06.030.07, p. 4',TWO.conn[3],'Front connectors box','bolts',5]],
+cf:[['Stark sheet 01.021.01, p. 4',TWO.cf[3],'Carbon fiber spoiler assembly','bolts',8]],
+mud:[['Stark sheet 01.012.01, p. 3',TWO.mud[3],'Mud flap','bolts',2]],
+hbmc:[['Stark part page',TWO.hbmc[3],'Hand brake master cylinder','clamp',7]],
+spb:[['Stark part page',TWO.spb[3],'Side plate to bottom beam','M10x35 bolt',45]],
+swc:[['Stark part page',TWO.swc[3],'Left side plate, swingarm pivot','M8x30 bolt',25]],
+spr:[['Stark part page',TWO.spr[3],'Seat base','M6x32 bolt',10]],
+rarev:[['Stark part page',TWO.rarev[3],'Rocker arm, swingarm','threaded insert',20]],
+faxle:[['Stark part page',TWO.faxle[3],'Front and rear wheel shaft','lock nut',80]],
+tc:[['Manual, p. 83, drawing',DOC+'varg_owners_manual.pdf#page=83','Upper triple clamp','engraved',20]],
+tcl:[['Stark video, MX 1.2 fork','https://www.youtube.com/watch?v=FoGSZn_VOdI&t=266s','Lower triple clamp','engraved',17],['Stark sheet 08.022.01, p. 5',DOC+'08.022.01_EN.pdf#page=5','Triple clamps','bolts','engraved value']],
+banjo:[['Stark part page',SHOP+'banjo-bolt-for-hand-master-cylinder-and-front-caliper','Hand master cylinder, front caliper','banjo bolt',25]],
+cap:[['Stark part page',SHOP+'top-steering-head-shaft-bolt','Top steering head shaft','bolt',12]],
+stem:[['Stark part page',SHOP+'m8x20-bolt','Top triple clamp steering','M8x20 bolt',25]],
+hbm:[['Stark part page',SHOP+'m10x1-5-sw-13-nut','Handlebar bracket bushing','M10 nut',35]],
+fsp:[['Stark part page',SHOP+'front-sprocket-bolt','Front sprocket','bolt',80]],
+cov:[['Stark part page',SHOP+'m5x16-left-motor-cover-and-sprocket-guard-bolt','Left motor cover, sprocket guard','M5x16 bolt',5]],
+oilc:[['Stark sheet 07.019.06, p. 4',DOC+'07.019.06_EN.pdf#page=4','Right motor cover','metal cap',5]],
+bat:[['Stark sheet 07.005.01, p. 7',DOC+'07.005.01_EN.pdf#page=7','Battery','front bolts, shaft nuts',40]]};
+const rowsOf=b=>[...(MAN[b.id]?[['Manual, p. '+MAN[b.id][0],DOC+'varg_owners_manual.pdf#page='+MAN[b.id][0],MAN[b.id][1],MAN[b.id][2],b.v[0]]]:[]),...(SRC[b.id]||[])];
+const srcUI=b=>rowsOf(b).map(s=>`<a class="src" href="${s[1]}" target="_blank" rel="noopener"><span class="st">${s[0]}<i aria-hidden="true">↗</i></span><span class="sr"><b>${s[2]}</b><span>${s[3]}</span><em>${typeof s[4]==='number'?s[4]+' Nm':s[4]}</em></span></a>`).join('');
 // id, name, area, [torque in Nm], note
 const B=[
 ['dock','Docking station bolts','dock',[30],'Four bolts inside the docking station. They also hold the handlebar clamps.'],
@@ -214,7 +242,7 @@ function panel(){pn.className=(P?'open ':'')+(P==='list'?'list':'');$('top').hid
  for(const x of $('tabs').children){x.setAttribute('aria-selected',x.dataset.t===P);if(x.dataset.t==='bolt')x.disabled=!S.b}
  if(P==='list')return listUI();if(!P||!S.b)return;
  const b=by[S.b],v=b.v[S.m],q=(V[vw].p[b.id]||[])[0],s=S.s==='r'||S.f===8?'r':'l',p=b.z==='none'?null:SPOT[s][b.id]||SPOT[s][s==='r'&&AREAR[b.z]||AREA[b.z]];
- $('pb').innerHTML=`<p class="sub">${zone(b.z)[1]}</p><h2>${b.n}</h2>${TWO[b.id]?`<div class="two"><div><div class="big">${v}<small>Nm</small></div>${ln(DOC+'varg_owners_manual.pdf#page='+TWO[b.id][0],'Manual, p. '+TWO[b.id][0])}</div><div><div class="big">${TWO[b.id][1]}<small>Nm</small></div>${ln(TWO[b.id][3],TWO[b.id][2])}</div></div>`:`<div class="big">${v==null?'–':v==='?'?'?':v+'<small>Nm</small>'}</div><p class="alt">${v==null?'':v==='?'?'No confirmed value. Ask Stark.':b.id==='tcl'?'Check the mark on your clamp. '+ln('https://www.youtube.com/watch?v=FoGSZn_VOdI&t=266s','Stark video')+' · '+ln(DOC+'08.022.01_EN.pdf#page=5','Sheet 08.022.01'):'VARG MX 1.0'}</p>`}${p?`<div id="loc" role="img" aria-label="Where it is on the bike"><img src="img/${s==='r'?'s7':'s3'}.webp" alt=""><i style="left:${p[0]/15}%;top:${p[1]/10.8}%"></i></div>`:''}<p>${b.w}</p><dl>`+[
+ $('pb').innerHTML=`<p class="sub">${zone(b.z)[1]}</p><h2>${b.n}</h2>${TWO[b.id]?`<div class="two"><div><div class="big">${v}<small>Nm</small></div><p>Manual</p></div><div><div class="big">${TWO[b.id][1]}<small>Nm</small></div><p>${TWO[b.id][2].startsWith('Sheet')?'Stark sheet':'Stark part page'}</p></div></div>`:`<div class="big">${v==null?'–':v==='?'?'?':v+'<small>Nm</small>'}</div><p class="alt">${v==null?'':v==='?'?'No confirmed value. Ask Stark.':b.id==='tcl'?'Check the mark on your clamp.':'VARG MX 1.0'}</p>`}${srcUI(b)}${p?`<div id="loc" role="img" aria-label="Where it is on the bike"><img src="img/${s==='r'?'s7':'s3'}.webp" alt=""><i style="left:${p[0]/15}%;top:${p[1]/10.8}%"></i></div>`:''}<p>${b.w}</p><dl>`+[
   ['Wrench',v==null||v==='?'?'':v<20?'¼″ torque wrench (2–26 Nm)':v<=26?'¼″ or ⅜″ torque wrench':'⅜″ torque wrench (20–120 Nm)'],
   ['Position',b.z==='none'?'':!q?'Not visible in the photos':q[2]?'Hidden here, so the pin shows roughly where':'']
   ].filter(r=>r[1]).map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')+'</dl>'+
