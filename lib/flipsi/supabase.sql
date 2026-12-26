@@ -22,7 +22,7 @@ create table if not exists lexis_cards (
   grammar_note     text     not null default '',
   tag              text     not null default 'other',
   subject          text,
-  picture          text,                 -- a data: URL, a few hundred KB when present
+  picture          text,                 -- URL of a file in the Storage bucket lexis-pictures
   tile             text,
   created_at       bigint   not null,    -- ms since the epoch
   due_at           bigint   not null,
@@ -35,3 +35,10 @@ create index if not exists lexis_cards_owner on lexis_cards (owner, created_at d
 
 alter table lexis_settings enable row level security;
 alter table lexis_cards    enable row level security;
+
+-- The card pictures: files anyone with the address can read and only the
+-- service-role key can write. The server makes this bucket by itself with the
+-- first picture; it is here so a new project is complete from the start.
+insert into storage.buckets (id, name, public)
+values ('lexis-pictures', 'lexis-pictures', true)
+on conflict (id) do nothing;

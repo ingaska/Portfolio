@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import { ServiceError } from './errors'
 import { pickBackend } from './backend'
-import { review, type Grade } from './srs'
+import { isInline } from './pictures'
+import { review, type Grade, type Schedule } from './srs'
 
 /* Where the prototype keeps what the user makes: preferences and created
  * cards, so they survive a reload and follow her from the Mac to the phone.
@@ -31,7 +32,8 @@ export interface StoredCard {
   grammarNote: string
   tag: string
   subject: string | null
-  /** A data: URL, or null. */
+  /** Where the picture is: a file's https: URL on sumska.io, a data: URL in
+   *  the local database, or null. A new one always arrives as a data: URL. */
   picture: string | null
   tile: string | null
   createdAt: number
@@ -48,10 +50,15 @@ export interface Backend {
   getSettings(owner: string): Promise<Settings>
   putSettings(owner: string, patch: Settings, now: number): Promise<void>
   listCards(owner: string): Promise<StoredCard[]>
+  getCard(owner: string, id: string): Promise<StoredCard | null>
   /** Insert or replace by id. A card arriving without a picture keeps the stored one. */
   upsertCards(owner: string, cards: StoredCard[]): Promise<void>
+  /** Move one card's schedule and touch nothing else. */
+  saveSchedule(owner: string, id: string, schedule: Schedule): Promise<void>
   deleteCards(owner: string, ids: string[]): Promise<void>
   deleteAllCards(owner: string): Promise<void>
+  /** Put a new picture (a data: URL) where this store keeps them, and say where that is. */
+  keepPicture(cardId: string, dataUrl: string): Promise<string>
 }
 
 let backend: Backend | null = null
@@ -73,8 +80,20 @@ export function authorize(token: string | null | undefined): void {
 export const getSettings = (owner = OWNER) => store().getSettings(owner)
 
 export async function putSettings(patch: Settings, owner = OWNER): Promise<Settings> {
-  await store().putSettings(owner, patch, Date.now())
+  await store().putSettings(owner, await withKeptPictures(patch), Date.now())
   return store().getSettings(owner)
+}
+
+/** A redrawn sample card has no row: its picture arrives inside the `library`
+ *  setting. Keep the file with the others and only its address in the setting. */
+async function withKeptPictures(patch: Settings): Promise<Settings> {
+  const library = patch.library as { edited?: Record<string, { picture?: unknown }> } | null | undefined
+  if (!library?.edited || typeof library.edited !== 'object') return patch
+  const edited = await Promise.all(Object.entries(library.edited).map(async ([id, card]) =>
+    [id, typeof card?.picture === 'string' && isInline(card.picture)
+      ? { ...card, picture: await store().keepPicture(id, card.picture) }
+      : card] as const))
+  return { ...patch, library: { ...library, edited: Object.fromEntries(edited) } }
 }
 
 export const listCards = (owner = OWNER) => store().listCards(owner)
@@ -106,6 +125,11 @@ export async function upsertCards(cards: NewCard[], owner = OWNER): Promise<numb
       repetitions: c.repetitions ?? 0,
     }
   })
+  await Promise.all(rows.map(async row => {
+    // Only a new drawing changes a card's picture. A URL is one the caller was
+    // given earlier and may be out of date, so the stored one stands.
+    row.picture = row.picture && isInline(row.picture) ? await store().keepPicture(row.id, row.picture) : null
+  }))
   await store().upsertCards(owner, rows)
   return rows.length
 }
@@ -125,11 +149,11 @@ export async function deleteAllCards(owner = OWNER): Promise<void> {
  *  schedule, so every app that grades gets the same answer. */
 export async function reviewCard(id: string, grade: Grade, owner = OWNER, now = Date.now()): Promise<StoredCard> {
   if (grade !== 'again' && grade !== 'got') throw new ServiceError(400, "grade must be 'again' or 'got'")
-  const card = (await store().listCards(owner)).find(c => c.id === id)
+  const card = await store().getCard(owner, id)
   if (!card) throw new ServiceError(404, `no card ${id}`)
-  const next = { ...card, ...review(card, grade, now) }
-  await store().upsertCards(owner, [next])
-  return next
+  const schedule = review(card, grade, now)
+  await store().saveSchedule(owner, id, schedule)
+  return { ...card, ...schedule }
 }
 
 /** Everything the app needs on open, in one round trip. */

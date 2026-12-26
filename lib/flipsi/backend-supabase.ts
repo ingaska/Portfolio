@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { ServiceError } from './errors'
+import { fileName, fromDataUrl } from './pictures'
 import type { Backend, Settings, StoredCard } from './store'
 
 /* The store on Supabase (Postgres), used on sumska.io and, when the same
@@ -13,7 +14,15 @@ import type { Backend, Settings, StoredCard } from './store'
  *                   transliteration, sentence, grammar_note, tag, subject,
  *                   picture, tile, created_at, due_at, interval_days, ease, repetitions)
  *
+ * A picture is a file in the public Storage bucket `lexis-pictures` (made on
+ * first use); the row holds its URL. Inline, a hundred cards' pictures were
+ * 50 MB on every open, and Vercel refuses a response over 4.5 MB. Anyone with
+ * a file's URL can read it, only the service role can write.
+ *
  * Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. */
+const BUCKET = 'lexis-pictures'
+const PUBLIC = `/storage/v1/object/public/${BUCKET}/`
+
 export function supabaseBackend(): Backend {
   let client: SupabaseClient | null = null
   const db = () => {
@@ -21,7 +30,11 @@ export function supabaseBackend(): Backend {
       const url = process.env.SUPABASE_URL
       const key = process.env.SUPABASE_SERVICE_ROLE_KEY
       if (!url || !key) throw new ServiceError(503, 'Sync is not set up on this server yet (Supabase variables missing)')
-      client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+      client = createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        // Realtime is never used, but the client looks for a WebSocket at once and throws on Node 20, which has none.
+        realtime: { transport: class {} as never },
+      })
     }
     return client
   }
@@ -58,6 +71,14 @@ export function supabaseBackend(): Backend {
     repetitions: Number(row.repetitions),
   })
 
+  /** Drop files no card uses any more. A leftover file costs nothing, so a failure is only logged. */
+  const removeFiles = async (pictures: unknown[]) => {
+    const names = pictures.flatMap(p => (typeof p === 'string' && p.includes(PUBLIC) ? [p.split(PUBLIC)[1]] : []))
+    if (!names.length) return
+    const { error } = await db().storage.from(BUCKET).remove(names)
+    if (error) console.warn('sync: could not remove old pictures:', error.message)
+  }
+
   return {
     async getSettings(owner) {
       const rows = check(await db().from('lexis_settings').select('key, value').eq('owner', owner))
@@ -78,28 +99,60 @@ export function supabaseBackend(): Backend {
       return (rows ?? []).map(r => fromRow(r as Record<string, unknown>))
     },
 
+    async getCard(owner, id) {
+      const row = check(await db().from('lexis_cards').select('*').eq('owner', owner).eq('id', id).maybeSingle())
+      return row ? fromRow(row as Record<string, unknown>) : null
+    },
+
+    async saveSchedule(owner, id, s) {
+      check(await db().from('lexis_cards')
+        .update({ due_at: s.dueAt, interval_days: s.intervalDays, ease: s.ease, repetitions: s.repetitions })
+        .eq('owner', owner).eq('id', id))
+    },
+
+    async keepPicture(cardId, dataUrl) {
+      const file = await fromDataUrl(dataUrl)
+      const name = fileName(cardId, file)
+      const files = db().storage.from(BUCKET)
+      const upload = () => files.upload(name, file.bytes, { contentType: file.mimeType, cacheControl: '31536000', upsert: true })
+      let { error } = await upload()
+      if (error && /bucket not found/i.test(error.message)) {
+        // The first picture ever. Another request may be making the bucket too, so only the upload counts.
+        await db().storage.createBucket(BUCKET, { public: true })
+        ;({ error } = await upload())
+      }
+      if (error) throw new ServiceError(502, `Could not store the picture: ${error.message}`)
+      return files.getPublicUrl(name).data.publicUrl
+    },
+
     async upsertCards(owner, cards) {
       if (!cards.length) return
       // A card sent without its picture keeps the one already stored (the
       // libSQL backend does this with COALESCE; Postgres upsert cannot).
-      const bare = cards.filter(c => !c.picture).map(c => c.id)
-      if (bare.length) {
-        const kept = check(await db().from('lexis_cards').select('id, picture, tile').eq('owner', owner).in('id', bare))
-        const byId = new Map((kept ?? []).map(r => [String(r.id), r]))
-        for (const c of cards) {
-          const k = byId.get(c.id)
-          if (k && !c.picture) { c.picture = k.picture == null ? null : String(k.picture); c.tile = c.tile ?? (k.tile == null ? null : String(k.tile)) }
-        }
-      }
-      check(await db().from('lexis_cards').upsert(cards.map(c => toRow(owner, c)), { onConflict: 'id' }))
+      // A card sent without a picture keeps the stored one, tile included.
+      const stored = check(await db().from('lexis_cards').select('id, picture, tile').eq('owner', owner).in('id', cards.map(c => c.id)))
+      const before = new Map((stored ?? []).map(r => [String(r.id), r]))
+      const replaced: unknown[] = []
+      const rows = cards.map(c => {
+        const old = before.get(c.id)
+        if (!old?.picture) return toRow(owner, c)
+        if (!c.picture) return toRow(owner, { ...c, picture: String(old.picture), tile: old.tile == null ? c.tile : String(old.tile) })
+        if (c.picture !== old.picture) replaced.push(old.picture)
+        return toRow(owner, c)
+      })
+      check(await db().from('lexis_cards').upsert(rows, { onConflict: 'id' }))
+      await removeFiles(replaced)
     },
 
     async deleteCards(owner, ids) {
-      if (ids.length) check(await db().from('lexis_cards').delete().eq('owner', owner).in('id', ids))
+      if (!ids.length) return
+      const gone = check(await db().from('lexis_cards').delete().eq('owner', owner).in('id', ids).select('picture'))
+      await removeFiles((gone ?? []).map(r => r.picture))
     },
 
     async deleteAllCards(owner) {
-      check(await db().from('lexis_cards').delete().eq('owner', owner))
+      const gone = check(await db().from('lexis_cards').delete().eq('owner', owner).select('picture'))
+      await removeFiles((gone ?? []).map(r => r.picture))
     },
   }
 }

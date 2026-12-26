@@ -1,6 +1,7 @@
 import { cacheKey, type MediaCache } from './cache'
 import { cutOutWithReport, dominantHue } from './cutout'
 import { ServiceError, googleDetail, googleError } from './errors'
+import { compact } from './pictures'
 
 /* Card illustrations, drawn by Gemini's image model with the user's Google
  * key, in the style of the Figma illustration set (node 142:2745): three of
@@ -116,7 +117,7 @@ export async function illustrate(
   const key = cacheKey('image', MODEL, STYLE, mode, greek.trim(), subject)
 
   const cached = fresh ? null : await cache.read('image', key, 'png')
-  if (cached) return { bytes: cached, mimeType: 'image/png', tile: scene ? null : forced ?? pickTile(dominantHue(cached)), cached: true }
+  if (cached) return { ...(await compact(cached, 'image/png')), tile: scene ? null : forced ?? pickTile(dominantHue(cached)), cached: true }
 
   const references = await loadReferences()
   const chroma = chromaFor(subject)
@@ -150,7 +151,8 @@ export async function illustrate(
   }
   await cache.write('image', key, 'png', bytes)
   console.log(`image: drew "${greek}" as ${mode} "${subject}" (${Math.round(drawn.raw.length / 1024)} KB → ${Math.round(bytes.length / 1024)} KB)${tile ? ` on ${tile}` : ', full bleed'}`)
-  return { bytes, mimeType, tile, cached: false }
+  // The cache keeps the PNG (its colours are read again above); the caller gets the small file.
+  return { ...(await compact(bytes, mimeType)), tile, cached: false }
 }
 
 /** One Gemini image call. */
