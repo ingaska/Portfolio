@@ -88,7 +88,7 @@ h1{font-weight:300;font-size:28px;color:var(--ink)}#pb h2{font-weight:400;font-s
 .pin:hover{background:#ecd298;color:#0a0a0b}.pin.on,.pin.on:hover{background:#fff;color:#0a0a0b;border-color:#0a0a0b;box-shadow:0 0 0 3px var(--gold),0 0 18px #d6b36c}
 #turn{color:var(--ink)}#turn button{background:#0a0a0bcc;border:1px solid var(--gold);color:var(--gold);font-weight:400}#turn span{font-weight:400}
 #panel{border-left:1px solid #d6b36c55}#tabs button{font-weight:400}#tabs button[aria-selected=true]{color:var(--gold);border-width:0 0 1.5px;font-weight:500}
-.big{font-weight:300!important;color:var(--gold);font-size:92px}.big small{color:var(--mute)}.sub{font-weight:400}
+.big{font-weight:300!important;color:var(--gold);font-size:92px}.two{display:flex;gap:22px;align-items:flex-end;margin:0 0 14px}.two>div+div{border-left:1px solid var(--line);padding-left:22px}.two .big{font-size:72px}.two>div+div .big{font-size:52px;color:var(--ink)}.two a{display:inline-block;padding:6px 0;font-size:15px}.big small{color:var(--mute)}.sub{font-weight:400}
 .ic{background:none;border:1px solid #ffffff2e;color:var(--ink)}.ic:hover{border-color:var(--gold);color:var(--gold)}
 #q{border:1px solid #d6b36c66;border-radius:24px}.row b{font-weight:400;color:var(--gold)}.row.on{background:var(--soft)}dd{font-weight:400}
 #loc{background:radial-gradient(ellipse 65% 62% at 50% 56%,#4b463c,#312d27 48%,#131211 100%);border-radius:4px}#loc i{background:#0a0a0b;border:7px solid var(--gold);box-shadow:0 0 0 2px #0a0a0b}
@@ -111,12 +111,26 @@ const Z=[['all','Whole bike'],['bars','Handlebar',{l:'barL',r:'barR'}],['dock','
 const SN={l:'Left',r:'Right',f:'Front',b:'Rear'},CN={u:'Upper',v:'Lower front',l:'Lower left',r:'Lower right'},AT={l:3,r:7,f:0,b:6},FN=['Front','Front left','Front left','Left side','Rear left','Rear left','Rear','Right side','Front right'];
 const CAT='From Stark\'s own part page, which lists the MX 1.0. The manual does not include it.',VID='From Stark\'s gear oil sheet 07.019.06. The manual does not include it.';
 
+// bolts where Stark gives a second value: [manual page, second value, where it is, link]
+const DOC='https://assets.starkfuture.com/frontend-assets/cms/technical-documents/',SHOP='https://starkfuture.com/parts-and-accessories/product/';
+const TWO={
+sw:[72,3,'Sheet 06.010.01',DOC+'06.010.01_EN.pdf#page=5'],
+conn:[72,5,'Sheet 06.030.07',DOC+'06.030.07_EN.pdf#page=4'],
+cf:[72,8,'Sheet 01.021.01',DOC+'01.021.01_EN.pdf#page=4'],
+mud:[73,2,'Sheet 01.012.01',DOC+'01.012.01_EN.pdf#page=3'],
+hbmc:[73,7,'Stark part page',SHOP+'handbrake-master-cylinder-clamp'],
+spb:[74,45,'Stark part page',SHOP+'m10x35-side-plate-to-bottom-beam-bolt'],
+swc:[74,25,'Stark part page',SHOP+'m8x30-bolt'],
+spr:[74,10,'Stark part page',SHOP+'m6x32-t30-collar-bolt-for-seat-base'],
+rarev:[73,20,'Stark part page',SHOP+'rocker-arm-swingarm-threaded-insert'],
+faxle:[73,80,'Stark part page',SHOP+'wheel-shaft-lock-nut']};
+const ln=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
 // id, name, area, [torque in Nm], note
 const B=[
 ['dock','Docking station bolts','dock',[30],'Four bolts inside the docking station. They also hold the handlebar clamps.'],
-['sw','Control switch bolt','bars',[5],'Clamp bolt under the switch pod. Stark\'s documents disagree: the manual says 5 Nm, its MX sheet 06.010.01 says 3 Nm.'],
-['hbmc','Hand brake master cylinder clamp','bars',[6],'Two bolts on each brake clamp, left and right.'],
-['thr','Throttle bolt','bars',[3],'On the throttle housing. The Spanish MX 1.0 manual says 2.5 Nm.'],
+['sw','Control switch bolt','bars',[5],'Clamp bolt under the switch pod. Stark gives two values. Ask Stark which one is right.'],
+['hbmc','Hand brake master cylinder clamp','bars',[6],'Two bolts on each brake clamp, left and right. Stark gives two values. Ask Stark which one is right.'],
+['thr','Throttle bolt','bars',[3],'On the throttle housing.'],
 ['lev','Brake lever pivot bolt','bars',['?'],'Holds the lever to the master cylinder. I found no value from Stark for this bolt. The lever must swing freely and spring back, so ask Stark.'],
 ['banjo','Brake hose banjo bolt','bars',[25],'Hydraulic hose fitting. Opening it means new copper washers and bleeding the brake. '+CAT],
 ['tc','Upper triple clamp bolts','clamp',[20],'Four bolts, two per fork leg. 20Nm is engraved on the upper clamp of this MX 1.0. The manual leaves it out of the torque table, but its drawing on page 83 shows the same 20Nm mark.'],
@@ -124,22 +138,22 @@ const B=[
 ['cap','Steering head cap','clamp',[12],'12Nm is engraved around the cap. It does not set the bearing preload: if the steering has play or binds, that needs a separate adjustment. '+CAT],
 ['stem','Steering stem pinch bolt','clamp',[25],'Clamps the upper triple clamp to the steering stem. It has a faint engraving next to it that fits 25Nm. '+CAT],
 ['hbm','Handlebar mount nuts','clamp',[35],'Under the upper clamp, so not visible in the photos. '+CAT],
-['conn','Connectors box bolts','clamp',[10],'Behind the front number plate, so not visible in the photos. Stark\'s documents disagree: the manual says 10 Nm, its MX sheet 06.030.07 says 5 Nm. Ask Stark if unsure.'],
-['cf','Carbon fiber spoiler bolts','nose',[3],'Upper bolt on each side. Stark\'s documents disagree: the manual says 3 Nm, its sheet 01.021.01 says 8 Nm for these bolts and 3 Nm for the wiring screw. Start with 3 and ask Stark if it works loose.'],
+['conn','Connectors box bolts','clamp',[10],'Behind the front number plate, so not visible in the photos. Stark gives two values. Its part page for the MX 1.0 also says 5. Ask Stark which one is right.'],
+['cf','Carbon fiber spoiler bolts','nose',[3],'Upper bolt on each side. Stark gives two values. The sheet says 8 Nm for these bolts and 3 Nm for the wiring screw. Ask Stark which one is right.'],
 ['spf','Spoiler assembly, front bolts','nose',[5],'Two per side, underneath the front edge of the shroud.'],
 ['plate','Front number plate bolt','nose',[8],'Single bolt behind the number plate.'],
 ['fend','Front fender bolts','nose',[8],'Four bolts from the inside of the fender, under the lower clamp.'],
 ['vcu','VCU center bolts','nose',[5],'Vehicle control unit, behind the steering head under the carbon. The MX 1.0 manual lists all VCU bolts at 5 Nm.'],
-['faxle','Front axle lock','front',[35],'Tighten before the fork clamp bolts.'],
+['faxle','Front axle lock','front',[35],'Tighten before the fork clamp bolts. Use 35 Nm at the front: the manual gives it in the table and in the wheel steps. The part page has one number for the front and rear nut, and 80 Nm is the rear axle value.'],
 ['fclamp','Fork axle clamp bolts','front',[15],'Two on each fork leg, last step of fitting the wheel.'],
 ['cal','Front brake caliper bolts','front',[25],'Two bolts on the left fork leg.'],
 ['fdisc','Front brake disc bolts','front',[14],'Disc to hub.'],
 ['line','Fork brake line bracket screws','front',[3],'Two screws that hold the hose to the left fork guard.'],
 ['sps','Spoiler assembly, side bolts','mid',[20],'The bolt through the lower corner of the side panel, one per side. Stark\'s shop calls it "side plate top bolt", also at 20 Nm. The bolt of the metal plate behind it is a different one, 45 Nm.'],
 ['spt','Side plate, top bolt','mid',[45],'Top of the metal plate, behind the plastic. Do not mix it up with the panel bolt next to it, which is 20 Nm. '],
-['spb','Side plate, bottom bolt','mid',[40],'Low on the metal plate, near the foot peg.'],
+['spb','Side plate, bottom bolt','mid',[40],'Low on the metal plate, near the foot peg. Stark gives two values. Structural, so ask Stark which one is right.'],
 ['swa','Swingarm axle','mid',[45],'Main swingarm pivot. Tighten it before the clamp bolt.'],
-['swc','Swingarm clamp bolt','mid',[35],'Pinch bolt that grips the axle, left side plate. '],
+['swc','Swingarm clamp bolt','mid',[35],'Pinch bolt that grips the axle, left side plate. Stark gives two values. On the part page, open "Left side plate/swingarm pivot bolt". Structural, so ask Stark which one is right.'],
 ['peg','Foot peg pin','mid',[20],'Pivot pin, both sides.'],
 ['fsp','Front sprocket bolt','motor',[80],'Middle of the front sprocket. '+CAT],
 ['cov','Motor cover bolts','motor',[5],'Left and right covers. The two lower ones on the left also hold the sprocket guard. '+CAT],
@@ -154,12 +168,12 @@ const B=[
 ['rad','Rocker arm, shaft lids','link',[5],'The round caps on the swingarm, one per side.'],
 ['ram','Rocker arm, main shaft','link',[60],'Behind the round cap.'],
 ['ral','Rocker arm, lock nut','link',[60],'Behind the round cap. Locks the main shaft.'],
-['rarev','Rocker arm, reverse lock nut','link',[5],'Behind the round cap, reverse thread.'],
+['rarev','Rocker arm, reverse lock nut','link',[5],'Behind the round cap, reverse thread. The part page calls it a threaded insert, so it may not be the same part. Ask Stark before you tighten it.'],
 ['pull','Pull rod nuts','link',[60],'Rod between the rocker arm and the frame, under the swingarm.'],
 ['cs','Chain slider bolts','link',[5],'Two screws, plastic slider under the front of the swingarm.'],
-['spr','Spoiler assembly, rear center bolt','tail',[8],'One bolt from underneath the rear fender. It also holds the seat.'],
+['spr','Spoiler assembly, rear center bolt','tail',[8],'One bolt from underneath the rear fender. It also holds the seat. Stark gives two values. '],
 ['lrf','Lower rear fender bolts','tail',[5],'Under the rear fender.'],
-['mud','Mud flap screws','tail',[3],'One on each side, where the flap meets the fender. Stark\'s sheet 01.012.01 says 2 Nm.'],
+['mud','Mud flap screws','tail',[3],'One on each side, where the flap meets the fender. Stark gives two values. '],
 ['raxle','Rear axle lock','rear',[80],'Highest torque on the bike. Set chain tension first.'],
 ['spk','Rear sprocket bolts','rear',[35],'Sprocket to hub.'],
 ['rdisc','Rear brake disc bolts','rear',[14],'Disc to hub.'],
@@ -200,16 +214,16 @@ function panel(){pn.className=(P?'open ':'')+(P==='list'?'list':'');$('top').hid
  for(const x of $('tabs').children){x.setAttribute('aria-selected',x.dataset.t===P);if(x.dataset.t==='bolt')x.disabled=!S.b}
  if(P==='list')return listUI();if(!P||!S.b)return;
  const b=by[S.b],v=b.v[S.m],q=(V[vw].p[b.id]||[])[0],s=S.s==='r'||S.f===8?'r':'l',p=b.z==='none'?null:SPOT[s][b.id]||SPOT[s][s==='r'&&AREAR[b.z]||AREA[b.z]];
- $('pb').innerHTML=`<p class="sub">${zone(b.z)[1]}</p><h2>${b.n}</h2><div class="big">${v==null?'–':v==='?'?'?':v+'<small>Nm</small>'}</div><p class="alt">${v==null?'':v==='?'?'No confirmed value. Ask Stark.':b.id==='tcl'?'Check the mark on your clamp.':'VARG MX 1.0'}</p>${p?`<div id="loc" role="img" aria-label="Where it is on the bike"><img src="img/${s==='r'?'s7':'s3'}.webp" alt=""><i style="left:${p[0]/15}%;top:${p[1]/10.8}%"></i></div>`:''}<p>${b.w}</p><dl>`+[
+ $('pb').innerHTML=`<p class="sub">${zone(b.z)[1]}</p><h2>${b.n}</h2>${TWO[b.id]?`<div class="two"><div><div class="big">${v}<small>Nm</small></div>${ln(DOC+'varg_owners_manual.pdf#page='+TWO[b.id][0],'Manual, p. '+TWO[b.id][0])}</div><div><div class="big">${TWO[b.id][1]}<small>Nm</small></div>${ln(TWO[b.id][3],TWO[b.id][2])}</div></div>`:`<div class="big">${v==null?'–':v==='?'?'?':v+'<small>Nm</small>'}</div><p class="alt">${v==null?'':v==='?'?'No confirmed value. Ask Stark.':b.id==='tcl'?'Check the mark on your clamp. '+ln('https://www.youtube.com/watch?v=FoGSZn_VOdI&t=266s','Stark video')+' · '+ln(DOC+'08.022.01_EN.pdf#page=5','Sheet 08.022.01'):'VARG MX 1.0'}</p>`}${p?`<div id="loc" role="img" aria-label="Where it is on the bike"><img src="img/${s==='r'?'s7':'s3'}.webp" alt=""><i style="left:${p[0]/15}%;top:${p[1]/10.8}%"></i></div>`:''}<p>${b.w}</p><dl>`+[
   ['Wrench',v==null||v==='?'?'':v<20?'¼″ torque wrench (2–26 Nm)':v<=26?'¼″ or ⅜″ torque wrench':'⅜″ torque wrench (20–120 Nm)'],
   ['Position',b.z==='none'?'':!q?'Not visible in the photos':q[2]?'Hidden here, so the pin shows roughly where':'']
   ].filter(r=>r[1]).map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')+'</dl>'+
   (b.id==='faxle'||b.id==='fclamp'?'<h3>Front axle, in order</h3><ol><li>Fit the axle, then snug the right fork clamp bolts.</li><li>Axle lock: 35 Nm.</li><li>Loosen the right clamp bolts again.</li><li>Spin the wheel and pump the front brake.</li><li>Clamp bolts on both legs: 15 Nm.</li></ol>':'')}
-function listUI(){if(!$('q')){$('pb').innerHTML=`<input id="q" type="search" placeholder="Search, e.g. axle or 35" aria-label="Search bolts" autocomplete="off"><div id="rows"></div><h3>Before you trust a number</h3><ul><li>A torque engraved on the part counts too. If it disagrees with this map, ask Stark before tightening.</li><li>The photos show a real MX 1.0, Gen 2, retouched to look clean. They show where bolts are, not what condition a part should be in. These values are for the MX 1.0 only. The MX 1.2, EX and SM use lower torque on several structural bolts, so do not use this map for them.</li><li>A question mark means I found no confirmed torque.</li><li>Dashed pins mark bolts you cannot see in the photo, so the position is approximate.</li><li>Stark's schedule has bolts checked before and after every ride.</li></ul><p>Sources, all from Stark: the <a href="https://assets.starkfuture.com/frontend-assets/cms/technical-documents/varg_owners_manual.pdf">MX owner manual</a> (p. 72–74), its <a href="https://starkfuture.com/tutorials-and-technical">technical sheets</a>, its <a href="https://starkfuture.com/parts-and-accessories">part pages</a> and its official videos. This page is not made by Stark Future.</p>`;
+function listUI(){if(!$('q')){$('pb').innerHTML=`<input id="q" type="search" placeholder="Search, e.g. axle or 35" aria-label="Search bolts" autocomplete="off"><div id="rows"></div><h3>Before you trust a number</h3><ul><li>A torque engraved on the part counts too. If it disagrees with this map, ask Stark before tightening.</li><li>The photos show a real MX 1.0, Gen 2, retouched to look clean. They show where bolts are, not what condition a part should be in. These values are for the MX 1.0 only. The MX 1.2, EX and SM use lower torque on several structural bolts, so do not use this map for them.</li><li>Two numbers mean Stark gives two values. The pins on the bike show the one from the manual.</li><li>A question mark means I found no confirmed torque.</li><li>Dashed pins mark bolts you cannot see in the photo, so the position is approximate.</li><li>Stark's schedule has bolts checked before and after every ride.</li></ul><p>Sources, all from Stark: the <a href="https://assets.starkfuture.com/frontend-assets/cms/technical-documents/varg_owners_manual.pdf">MX owner manual</a> (p. 72–74), its <a href="https://starkfuture.com/tutorials-and-technical">technical sheets</a>, its <a href="https://starkfuture.com/parts-and-accessories">part pages</a> and its official videos. This page is not made by Stark Future.</p>`;
   $('q').value=S.q;$('q').oninput=e=>{S.q=e.target.value;rows()}}rows()}
 function rows(){const q=S.q.trim().toLowerCase(),a=B.filter(has);
- $('rows').innerHTML=Z.map(z=>{const r=a.filter(b=>b.z===z[0]&&(!q||(b.n+' '+z[1]).toLowerCase().includes(q)||String(b.v[S.m])===q));
- return r.length?`<h3>${z[1]}</h3>`+r.map(b=>`<div class="row${b.id===S.b?' on':''}"><button class="go" data-id="${b.id}"><span>${b.n}</span><b>${NM(b)}</b></button></div>`).join(''):''}).join('')||'<p>No bolt matches. Try “axle”, “brake” or a number.</p>'}
+ $('rows').innerHTML=Z.map(z=>{const r=a.filter(b=>b.z===z[0]&&(!q||(b.n+' '+z[1]).toLowerCase().includes(q)||String(b.v[S.m])===q||(TWO[b.id]&&String(TWO[b.id][1])===q)));
+ return r.length?`<h3>${z[1]}</h3>`+r.map(b=>`<div class="row${b.id===S.b?' on':''}"><button class="go" data-id="${b.id}"><span>${b.n}</span><b>${TWO[b.id]?b.v[S.m]+' / '+TWO[b.id][1]+' Nm':NM(b)}</b></button></div>`).join(''):''}).join('')||'<p>No bolt matches. Try “axle”, “brake” or a number.</p>'}
 const sides=b=>Object.entries((zone(b.z)[2]||{})).filter(([,v])=>V[v].p[b.id]);
 function pick(id){const b=by[id];if(P==='list')top0=$('pb').scrollTop;if(!P)z0=S.z;S.b=id;const wasL=P==='list';P=wasL?'list':'';const _=0;$('pb').scrollTop=0;
  if(b.z==='none'){P='bolt';return draw(1)}
