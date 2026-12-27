@@ -6,7 +6,11 @@ import { ServiceError, googleDetail, googleError } from './errors'
  * nowhere else. Audio is cached by text + voice, so each word is synthesised
  * once per cache. */
 const ENDPOINT = 'https://texttospeech.googleapis.com/v1/text:synthesize'
-const DEFAULT_VOICE = 'el-GR-Wavenet-A'
+
+/** The voices a request may name (Settings offers the same four); the first
+ *  reads when it names none, or one that is not here. */
+export const VOICES = ['Kore', 'Aoede', 'Charon', 'Puck'].map(name => `el-GR-Chirp3-HD-${name}`)
+export const pickVoice = (name?: string) => (name && VOICES.includes(name) ? name : VOICES[0])
 
 export interface SpeakInput {
   text?: string
@@ -14,11 +18,12 @@ export interface SpeakInput {
   voice?: string
 }
 
-export async function synthesize({ text, apiKey, voice = DEFAULT_VOICE }: SpeakInput, cache: MediaCache): Promise<{ mp3: Buffer; cached: boolean }> {
+export async function synthesize({ text, apiKey, voice: asked }: SpeakInput, cache: MediaCache): Promise<{ mp3: Buffer; cached: boolean }> {
   if (!text?.trim()) throw new ServiceError(400, 'text is required')
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (text.length > 400) throw new ServiceError(400, 'text is too long for one clip (400 characters max)')
 
+  const voice = pickVoice(asked)
   const key = cacheKey('tts', voice, text.trim())
   const cached = await cache.read('tts', key, 'mp3')
   if (cached) return { mp3: cached, cached: true }
