@@ -1,15 +1,38 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { ServiceError } from './errors'
+import { pronounce } from './pronounce'
 
-/* CLAUDE.md § API integration — Claude Haiku 4.5 writes the cards. One
+/* CLAUDE.md § API integration — Claude writes the cards. One
  * request covers the whole selection: the model reads the pasted text,
  * picks out the vocabulary worth learning (or takes the words the caller
  * names) and returns every card in a single structured JSON object, so the
  * response never needs parsing by hand. */
-const MODEL = 'claude-haiku-4-5-20251001'
 
-/* Haiku 4.5 pricing per million tokens, for the cost line. */
-const PRICE = { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 }
+/** A model, how it is asked, and what it charges. */
+export interface Engine {
+  model: string
+  /** US dollars per million tokens. */
+  price: { input: number; output: number; cacheWrite: number; cacheRead: number }
+  /** How much the model thinks first; models before 5.5 do not take it. */
+  effort?: 'low' | 'medium' | 'high'
+  /** Thinking counts towards it, so a model that thinks needs more. The longest
+   *  answer so far, a menu, took 6,800. */
+  maxTokens: number
+}
+
+/* The models Settings offers, by the name a request and the synced preferences
+ * carry. Haiku, the cheapest, is the default: in the comparison of 2026-12-27
+ * (npm run compare) it wrote no wrong Greek word in 112 cards. At low effort it
+ * is faster, but it named a waterfall's pool the sea. */
+export const MODELS = {
+  haiku: { model: 'claude-haiku-5-5', effort: 'medium', maxTokens: 12_000, price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
+  sonnet: { model: 'claude-sonnet-5-6', effort: 'medium', maxTokens: 12_000, price: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 } },
+  opus: { model: 'claude-opus-5-6', effort: 'medium', maxTokens: 12_000, price: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 } },
+} satisfies Record<string, Engine>
+
+/** The model a request asks for; the cheapest when it names none, or one we do not know. */
+export const engineFor = (name: unknown): Engine =>
+  typeof name === 'string' && Object.hasOwn(MODELS, name) ? MODELS[name as keyof typeof MODELS] : MODELS.haiku
 
 /** What went wrong with a call to Claude, as a sentence the learner can act on. */
 export function claudeError(err: unknown): unknown {
@@ -21,6 +44,51 @@ export function claudeError(err: unknown): unknown {
   // err.message is the status and the raw JSON; the sentence is inside it.
   const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message
   return new ServiceError(502, `Claude could not take this request: ${detail}`)
+}
+
+interface Ask {
+  engine: Engine
+  apiKey: string
+  system: Anthropic.MessageCreateParams['system']
+  content: Anthropic.MessageParam['content']
+  schema: Record<string, unknown>
+  /** Said when Claude will not answer. */
+  declined: string
+}
+
+/** One question to Claude, answered as JSON in the shape of `schema`. */
+async function ask<T>({ engine, apiKey, system, content, schema, declined }: Ask): Promise<{ answer: T; usage: Anthropic.Usage; cost: number }> {
+  let message: Anthropic.Message
+  try {
+    message = await new Anthropic({ apiKey }).messages.create({
+      model: engine.model,
+      max_tokens: engine.maxTokens,
+      system,
+      messages: [{ role: 'user', content }],
+      output_config: {
+        format: { type: 'json_schema', schema },
+        ...(engine.effort ? { effort: engine.effort } : {}),
+      },
+    })
+  } catch (err) {
+    throw claudeError(err)
+  }
+
+  if (message.stop_reason === 'refusal') throw new ServiceError(422, declined)
+  if (message.stop_reason === 'max_tokens') throw new ServiceError(422, 'That is too much for one go. Try a shorter text')
+  if (message.stop_reason !== 'end_turn') throw new ServiceError(502, 'Claude did not finish. Try again')
+  // A model that thinks answers with its thinking first, so look for the text.
+  const block = message.content.find(b => b.type === 'text')
+  if (!block || block.type !== 'text') throw new ServiceError(502, 'No text in the response')
+
+  const u = message.usage
+  const { price } = engine
+  const cost =
+    (u.input_tokens * price.input +
+      u.output_tokens * price.output +
+      (u.cache_creation_input_tokens ?? 0) * price.cacheWrite +
+      (u.cache_read_input_tokens ?? 0) * price.cacheRead) / 1_000_000
+  return { answer: JSON.parse(block.text) as T, usage: u, cost }
 }
 
 const SYSTEM_PROMPT = `You are a Modern Greek tutor writing spaced-repetition flashcards for an English-speaking learner who reads Greek text in the wild.
@@ -35,7 +103,6 @@ Each card:
 - greek: the dictionary form (nominative singular for nouns, 1st person singular present for verbs), capitalised, in Greek letters with correct accents.
 - article: the definite article for nouns, one of "ο", "η" or "το", or null for anything that is not a noun.
 - translation: the concise English sense that fits the passage. One sense only, no lists of alternatives.
-- transliteration: the pronunciation in Latin letters between slashes, article included for nouns, with the stress marked by an acute accent: "/o skílos/", "/to korítsi/", "/diavázo/". Use "th" for θ, "ch" for χ, "gh" for γ before back vowels, "d" for δ, "k" for κ (never "c"), and "b", "d", "g" for μπ, ντ, γκ where they sound like that: "/to balkóni/".
 - example_sentence: one short natural Greek sentence using the word. Prefer the sentence from the passage if it is short and clear; otherwise write one a learner could reuse.
 - grammar_note: a brief note in English, e.g. "noun, neuter" or "verb, 1st person singular present". Never Greek grammatical terms.
 - difficulty_tag: one of "verb", "noun", "adjective", "other".
@@ -46,11 +113,11 @@ Each card:
 - folder: which of the learner's folders (listed in the message) the card belongs in. Animals and creatures go to Animals; food, drink and meals go to Food; verbs go to Verbs; every other word, nouns first of all, goes to Nouns. The learner also makes folders of their own (Adjectives, Travel, Colours): when one of those names fits the word better, file it there. When a folder named above is not in the list, choose the closest listed name. Use exactly one of the listed names.
 
 Examples of finished cards:
-{"greek":"Σκύλος","article":"ο","translation":"Dog","transliteration":"/o skílos/","example_sentence":"Ο σκύλος κάθεται και περιμένει","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a golden retriever standing and facing the viewer","image_mode":"object","box":null,"found_as":null,"folder":"Animals"}
-{"greek":"Διαβάζω","article":null,"translation":"I read","transliteration":"/diavázo/","example_sentence":"Διαβάζω ένα βιβλίο το βράδυ","grammar_note":"verb, 1st person singular present","difficulty_tag":"verb","image_subject":"a young woman sitting and reading an open book","image_mode":"object","box":null,"found_as":null,"folder":"Verbs"}
-{"greek":"Ουρανός","article":"ο","translation":"Sky","transliteration":"/o ouranós/","example_sentence":"Ο ουρανός είναι καθαρός σήμερα","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a blue sky with a pale yellow sun and three small white clouds","image_mode":"scene","box":null,"found_as":null,"folder":"Nouns"}
+{"greek":"Σκύλος","article":"ο","translation":"Dog","example_sentence":"Ο σκύλος κάθεται και περιμένει","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a golden retriever standing and facing the viewer","image_mode":"object","box":null,"found_as":null,"folder":"Animals"}
+{"greek":"Διαβάζω","article":null,"translation":"I read","example_sentence":"Διαβάζω ένα βιβλίο το βράδυ","grammar_note":"verb, 1st person singular present","difficulty_tag":"verb","image_subject":"a young woman sitting and reading an open book","image_mode":"object","box":null,"found_as":null,"folder":"Verbs"}
+{"greek":"Ουρανός","article":"ο","translation":"Sky","example_sentence":"Ο ουρανός είναι καθαρός σήμερα","grammar_note":"noun, masculine","difficulty_tag":"noun","image_subject":"a blue sky with a pale yellow sun and three small white clouds","image_mode":"scene","box":null,"found_as":null,"folder":"Nouns"}
 From a photo of a kitchen table, where the cup stands left of centre:
-{"greek":"Φλιτζάνι","article":"το","translation":"Cup","transliteration":"/to flitzáni/","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"found_as":null,"folder":"Food"}`
+{"greek":"Φλιτζάνι","article":"το","translation":"Cup","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"found_as":null,"folder":"Food"}`
 
 /** The folders a card may be filed in, when the caller names none. */
 const DEFAULT_FOLDERS = ['Verbs', 'Animals', 'Food', 'Nouns']
@@ -69,7 +136,6 @@ const cardSchema = (folderNames: string[]) => ({
           // string-or-null type. The prompt names the three articles.
           article: { type: ['string', 'null'] },
           translation: { type: 'string' },
-          transliteration: { type: 'string' },
           example_sentence: { type: 'string' },
           grammar_note: { type: 'string' },
           difficulty_tag: { type: 'string', enum: ['verb', 'noun', 'adjective', 'other'] },
@@ -80,7 +146,7 @@ const cardSchema = (folderNames: string[]) => ({
           found_as: { type: ['string', 'null'] },
           folder: { type: 'string', enum: folderNames },
         },
-        required: ['greek', 'article', 'translation', 'transliteration', 'example_sentence', 'grammar_note', 'difficulty_tag', 'image_subject', 'image_mode', 'box', 'found_as', 'folder'],
+        required: ['greek', 'article', 'translation', 'example_sentence', 'grammar_note', 'difficulty_tag', 'image_subject', 'image_mode', 'box', 'found_as', 'folder'],
         additionalProperties: false,
       },
     },
@@ -104,6 +170,7 @@ export interface GeneratedCard {
   greek: string
   article: string | null
   translation: string
+  /** From the spelling, not from Claude (see pronounce.ts). */
   transliteration: string
   example_sentence: string
   grammar_note: string
@@ -149,6 +216,8 @@ export interface WriteCardsInput {
   folders?: string[]
   /** Languages the text may be in, Greek first. Defaults to Greek and English. */
   languages?: string[]
+  /** One of MODELS, as chosen in Settings. */
+  model?: string
   apiKey?: string
 }
 
@@ -162,7 +231,7 @@ export interface WriteCardsResult {
     cache_read_input_tokens: number
     cache_creation_input_tokens: number
   }
-  /** US dollars, from Haiku 4.5 list prices. */
+  /** US dollars, from the model's list prices. */
   cost: number
 }
 
@@ -181,7 +250,8 @@ function readBox(raw: unknown): [number, number, number, number] | null {
   return w > 0.005 && h > 0.005 ? [x, y, w, h] : null
 }
 
-export async function writeCards({ text, words, known, languages, image, folders, apiKey }: WriteCardsInput): Promise<WriteCardsResult> {
+/** `engine` is for the comparison in server/compare; the app names a `model`. */
+export async function writeCards({ text, words, known, languages, image, folders, model, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!text?.trim() && !words?.length && !image) throw new ServiceError(400, 'text, words or an image is required')
   if (image) {
@@ -208,42 +278,28 @@ export async function writeCards({ text, words, known, languages, image, folders
       ]
     : user
 
-  const client = new Anthropic({ apiKey })
   const started = Date.now()
-
-  let message: Anthropic.Message
-  try {
-    message = await client.messages.create({
-      model: MODEL,
-      max_tokens: 4096,
-      // The system prompt is identical on every call, so it carries the cache
-      // breakpoint. Haiku 4.5 only caches prefixes of 4096+ tokens; this
-      // prompt is well under that, and padding it out would cost more per call
-      // than the cache saves. The breakpoint is here for when the prompt grows.
-      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content }],
-      output_config: { format: { type: 'json_schema', schema: cardSchema(shelves) } },
-    })
-  } catch (err) {
-    throw claudeError(err)
-  }
-
-  if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to write cards for this text')
-  const block = message.content.find(b => b.type === 'text')
-  if (!block || block.type !== 'text') throw new ServiceError(502, 'No text in the response')
-
-  const parsed = JSON.parse(block.text) as {
-    cards: (Omit<GeneratedCard, 'in_deck' | 'box' | 'found_as'> & { box: unknown; found_as?: string | null })[]
+  const { answer: parsed, usage: u, cost } = await ask<{
+    cards: (Omit<GeneratedCard, 'in_deck' | 'box' | 'found_as' | 'transliteration'> & { box: unknown; found_as?: string | null })[]
     photo_kind: 'none' | 'text' | 'things'
     photo_seen: string
     photo_text?: PhotoTextBlock[]
-  }
+  }>({
+    engine,
+    apiKey,
+    // The prompt is the same on every call, so it is cached for the next one.
+    system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+    content,
+    schema: cardSchema(shelves),
+    declined: 'Claude declined to write cards for this text',
+  })
   const kind = parsed.photo_kind === 'things' ? 'things' : 'text'
   const photoText = image && kind === 'text'
     ? (parsed.photo_text ?? []).filter(b => typeof b?.text === 'string' && b.text.trim()).map(b => ({ text: b.text.trim(), heading: !!b.heading }))
     : []
   const cards: GeneratedCard[] = parsed.cards.map(c => ({
     ...c,
+    transliteration: pronounce(c.greek, c.article),
     box: image ? readBox(c.box) : null,
     found_as: photoText.length && typeof c.found_as === 'string' && c.found_as.trim() ? c.found_as.trim() : null,
     in_deck: knownSet.has(norm(c.greek)),
@@ -252,14 +308,7 @@ export async function writeCards({ text, words, known, languages, image, folders
     ? { kind, seen: parsed.photo_seen?.trim() ?? '', text: photoText }
     : null
 
-  const u = message.usage
-  const cost =
-    (u.input_tokens * PRICE.input +
-      u.output_tokens * PRICE.output +
-      (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite +
-      (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead) / 1_000_000
-
-  console.log(`generate: ${cards.length} cards (${cards.filter(c => c.in_deck).length} in deck) from ${image ? `a photo (${Math.round(image.data.length * 0.75 / 1024)} KB)` : `${(text ?? '').length} chars`} in ${((Date.now() - started) / 1000).toFixed(1)}s, $${cost.toFixed(5)}`)
+  console.log(`generate: ${engine.model} wrote ${cards.length} cards (${cards.filter(c => c.in_deck).length} in deck) from ${image ? `a photo (${Math.round(image.data.length * 0.75 / 1024)} KB)` : `${(text ?? '').length} chars`} in ${((Date.now() - started) / 1000).toFixed(1)}s, $${cost.toFixed(5)}`)
 
   return {
     cards,
@@ -291,35 +340,22 @@ export interface RewriteSentenceInput {
   translation?: string
   /** The sentence on the card now, so the new one differs. */
   current?: string
+  model?: string
   apiKey?: string
 }
 
-export async function rewriteSentence({ greek, article, translation, current, apiKey }: RewriteSentenceInput): Promise<{ sentence: string; cost: number }> {
+export async function rewriteSentence({ greek, article, translation, current, model, apiKey }: RewriteSentenceInput): Promise<{ sentence: string; cost: number }> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!greek?.trim() || !translation?.trim()) throw new ServiceError(400, 'greek and translation are required')
 
-  const client = new Anthropic({ apiKey })
-  let message: Anthropic.Message
-  try {
-    message = await client.messages.create({
-      model: MODEL,
-      max_tokens: 256,
-      system: SENTENCE_PROMPT,
-      messages: [{
-        role: 'user',
-        content: `Word: ${article ? `${article} ` : ''}${greek} (${translation})\nCurrent sentence: ${current?.trim() || '(none)'}`,
-      }],
-      output_config: { format: { type: 'json_schema', schema: SENTENCE_SCHEMA } },
-    })
-  } catch (err) {
-    throw claudeError(err)
-  }
-  if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to write a sentence for this word')
-  const block = message.content.find(b => b.type === 'text')
-  if (!block || block.type !== 'text') throw new ServiceError(502, 'No text in the response')
-  const { sentence } = JSON.parse(block.text) as { sentence: string }
-  const u = message.usage
-  const cost = (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output) / 1_000_000
+  const { answer: { sentence }, cost } = await ask<{ sentence: string }>({
+    engine: engineFor(model),
+    apiKey,
+    system: SENTENCE_PROMPT,
+    content: `Word: ${article ? `${article} ` : ''}${greek} (${translation})\nCurrent sentence: ${current?.trim() || '(none)'}`,
+    schema: SENTENCE_SCHEMA,
+    declined: 'Claude declined to write a sentence for this word',
+  })
   console.log(`sentence: "${greek}" → "${sentence}" $${cost.toFixed(5)}`)
   return { sentence: sentence.trim(), cost }
 }
@@ -347,35 +383,22 @@ export interface RethinkSubjectInput {
   translation?: string
   /** What the current picture shows, so the new idea differs. */
   current?: string | null
+  model?: string
   apiKey?: string
 }
 
-export async function rethinkSubject({ greek, translation, current, apiKey }: RethinkSubjectInput): Promise<{ subject: string; mode: 'object' | 'scene'; cost: number }> {
+export async function rethinkSubject({ greek, translation, current, model, apiKey }: RethinkSubjectInput): Promise<{ subject: string; mode: 'object' | 'scene'; cost: number }> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!greek?.trim() || !translation?.trim()) throw new ServiceError(400, 'greek and translation are required')
 
-  const client = new Anthropic({ apiKey })
-  let message: Anthropic.Message
-  try {
-    message = await client.messages.create({
-      model: MODEL,
-      max_tokens: 256,
-      system: SUBJECT_PROMPT,
-      messages: [{
-        role: 'user',
-        content: `Word: ${greek} (${translation})\nCurrent picture: ${current?.trim() || '(unknown; a plain depiction of the word)'}`,
-      }],
-      output_config: { format: { type: 'json_schema', schema: SUBJECT_SCHEMA } },
-    })
-  } catch (err) {
-    throw claudeError(err)
-  }
-  if (message.stop_reason === 'refusal') throw new ServiceError(422, 'Claude declined to suggest a picture for this word')
-  const block = message.content.find(b => b.type === 'text')
-  if (!block || block.type !== 'text') throw new ServiceError(502, 'No text in the response')
-  const { subject, mode } = JSON.parse(block.text) as { subject: string; mode: 'object' | 'scene' }
-  const u = message.usage
-  const cost = (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output) / 1_000_000
+  const { answer: { subject, mode }, cost } = await ask<{ subject: string; mode: 'object' | 'scene' }>({
+    engine: engineFor(model),
+    apiKey,
+    system: SUBJECT_PROMPT,
+    content: `Word: ${greek} (${translation})\nCurrent picture: ${current?.trim() || '(unknown; a plain depiction of the word)'}`,
+    schema: SUBJECT_SCHEMA,
+    declined: 'Claude declined to suggest a picture for this word',
+  })
   console.log(`subject: "${greek}" ${current ? `"${current}" → ` : ''}"${subject}" (${mode}) $${cost.toFixed(5)}`)
   return { subject: subject.trim(), mode, cost }
 }

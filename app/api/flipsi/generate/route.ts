@@ -6,7 +6,7 @@ import { withOwnerKey } from '@/lib/flipsi/owner-keys'
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
-/* POST /api/flipsi/generate — Claude Haiku 4.5 writes the cards: with the
+/* POST /api/flipsi/generate — Claude writes the cards: with the
  * server's key for the owner (X-Lexis-Token), else the caller's own key,
  * forwarded to Anthropic and never stored. */
 export async function POST(request: Request) {
