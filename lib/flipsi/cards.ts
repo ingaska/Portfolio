@@ -119,6 +119,21 @@ Examples of finished cards:
 From a photo of a kitchen table, where the cup stands left of centre:
 {"greek":"Φλιτζάνι","article":"το","translation":"Cup","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"found_as":null,"folder":"Food"}`
 
+/* How much Greek the learner knows, as chosen in the app, and what that means
+ * for picking words. It goes in the message, so the cached prompt stays the
+ * same for everyone. */
+const LEVELS = {
+  starting: 'just starting: knows the alphabet and a few words. Card the most common everyday words first, even the very basic ones',
+  basics: 'knows the basics: everyday words and simple sentences. Leave out words from the first lessons of any course (σπίτι, νερό, είμαι, έχω, καλός, μέρα) and card the ones after them',
+  reading: 'reads simple texts: signs, menus and short articles. Leave out common everyday words and card the less common ones',
+} as const
+
+/** The line about the learner's level; '' when none, or one we do not know, was sent. */
+export const levelLine = (level: unknown): string =>
+  typeof level === 'string' && Object.hasOwn(LEVELS, level)
+    ? `The learner ${level === 'starting' ? 'is ' : ''}${LEVELS[level as keyof typeof LEVELS]}. This is only for choosing among the words of a Greek passage or a photo of text: a single word, a short phrase, a list of words, text in another language and the things in a photo are always carded. If leaving words out would leave no cards, card the most useful words anyway.\n`
+    : ''
+
 /** The folders a card may be filed in, when the caller names none. */
 const DEFAULT_FOLDERS = ['Verbs', 'Animals', 'Food', 'Nouns']
 
@@ -218,6 +233,8 @@ export interface WriteCardsInput {
   languages?: string[]
   /** One of MODELS, as chosen in Settings. */
   model?: string
+  /** One of LEVELS: how much Greek the learner knows. */
+  level?: string
   apiKey?: string
 }
 
@@ -251,7 +268,7 @@ function readBox(raw: unknown): [number, number, number, number] | null {
 }
 
 /** `engine` is for the comparison in server/compare; the app names a `model`. */
-export async function writeCards({ text, words, known, languages, image, folders, model, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
+export async function writeCards({ text, words, known, languages, image, folders, model, level, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!text?.trim() && !words?.length && !image) throw new ServiceError(400, 'text, words or an image is required')
   if (image) {
@@ -264,7 +281,7 @@ export async function writeCards({ text, words, known, languages, image, folders
   const folderNames = [...new Set((folders ?? []).map(f => f.trim()).filter(Boolean))]
   const shelves = folderNames.length ? folderNames : DEFAULT_FOLDERS
   const user =
-    `Input languages: ${spoken.join(', ')}\nFolders: ${shelves.join(', ')}\n\n` +
+    `Input languages: ${spoken.join(', ')}\nFolders: ${shelves.join(', ')}\n${levelLine(level)}\n` +
     (words?.length
       ? `Words: ${words.join(', ')}\n\nContext:\n${text?.trim() || '(none)'}`
       : image
