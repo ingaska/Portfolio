@@ -24,7 +24,7 @@ const loadReferences = (origin: string) =>
 export async function POST(request: Request) {
   try {
     const origin = new URL(request.url).origin
-    const { bytes, mimeType, tile, cached } = await illustrate(withOwnerKey(await request.json(), request.headers.get('x-lexis-token'), 'google'), cache, () => loadReferences(origin))
+    const { bytes, mimeType, tile, cached } = await illustrate(withOwnerKey(await request.json(), request.headers.get('x-lexis-token'), 'gemini'), cache, () => loadReferences(origin))
     return NextResponse.json({ dataUrl: toDataUrl(bytes, mimeType), tile, cached })
   } catch (err) {
     return fail(err)
