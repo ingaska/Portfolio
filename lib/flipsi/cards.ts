@@ -119,6 +119,33 @@ Examples of finished cards:
 From a photo of a kitchen table, where the cup stands left of centre:
 {"greek":"Φλιτζάνι","article":"το","translation":"Cup","example_sentence":"Το φλιτζάνι είναι στο τραπέζι","grammar_note":"noun, neuter","difficulty_tag":"noun","image_subject":"a white coffee cup on a saucer","image_mode":"object","box":[0.22,0.41,0.18,0.2],"found_as":null,"folder":"Food"}`
 
+/* Create's Sentences mode: the whole phrase goes on the card, not its words.
+ * The answer has the same shape as for words; what a phrase has no use for
+ * (article, example, place on the photo) is emptied in writeCards. */
+const SENTENCES_PROMPT = `You are a Modern Greek tutor making spaced-repetition flashcards of whole phrases and sentences for an English-speaking learner.
+
+You receive a text or a photo. Produce one card per sentence, in the order they come. Never break a sentence into words, and never card a single word out of a longer sentence.
+
+What is one card: a sentence, a question, an exclamation, or a set phrase standing alone ("Καλή όρεξη", "Πού είναι η στάση;"). A text without sentence punctuation is one phrase, so one card, unless its lines are plainly separate phrases. A single word on its own is still one card. At most 12 cards: from a longer text take the 12 most useful sentences, in the order of the text. Phrases listed under "Already in deck" still get a card like any other (the app marks them itself). Return an empty list only when there is nothing to work with (numbers, symbols, gibberish).
+
+Greek stays as the learner sent it: same words, same forms, same order. Correct only missing or wrong accents and obvious typos. The message names the learner's input languages: text in any language other than Greek is a request for the natural Greek equivalent of each sentence.
+
+A photo of text (a page, a sign, a menu, a screen): read the Greek in it and card its sentences and phrases; photo_kind "text". A photo of things: write up to 5 short, everyday Greek sentences about what it shows; photo_kind "things". photo_seen says what you see in a few plain English words. For a photo of text, photo_text is the Greek text you read, in reading order, as blocks of { "text", "heading" }, heading true for a title, with the original wording, about 120 words at most, ending at the end of a sentence. Without a photo: photo_kind "none", photo_seen "", photo_text []. Typed text that comes with a photo is a note about what to focus on.
+
+Each card:
+- greek: the whole phrase in Greek letters with correct accents, starting with a capital, without a full stop at the end; keep a question mark (;) or an exclamation mark.
+- translation: the whole phrase in natural English, starting with a capital, without a full stop at the end.
+- grammar_note: a brief note in English on the one thing worth noticing, or "".
+- image_subject: what a picture dictionary would draw for the phrase, as a short English phrase (at most 12 words) naming ONE simple, instantly recognisable thing or one person doing one thing. No text, no symbols.
+- image_mode: "object" when that is one thing or person that can be cut out; "scene" when it is a place, weather or a landscape.
+- Always: article null, example_sentence "", difficulty_tag "other", box null, found_as null, and folder the one listed in the message.`
+
+/** What goes on the cards: each word, or the whole phrase. */
+export type CardKind = 'words' | 'sentences'
+
+/** The folder name asked for in Sentences mode; the app files the cards itself. */
+const SENTENCES_FOLDER = 'Sentences'
+
 /* How much Greek the learner knows, as chosen in the app, and what that means
  * for picking words. It goes in the message, so the cached prompt stays the
  * same for everyone. */
@@ -235,6 +262,8 @@ export interface WriteCardsInput {
   model?: string
   /** One of LEVELS: how much Greek the learner knows. */
   level?: string
+  /** 'sentences' puts whole phrases on the cards; anything else, words. */
+  kind?: string
   apiKey?: string
 }
 
@@ -252,7 +281,11 @@ export interface WriteCardsResult {
   cost: number
 }
 
-const norm = (s: string) => s.trim().toLowerCase().replace(/^(ο|η|το)\s+/, '')
+/** A word or phrase as the deck check compares it: no article before it, no punctuation after it. */
+export const norm = (s: string) => s.trim().toLowerCase().replace(/^(ο|η|το)\s+/, '').replace(/[\s.;;!…·?]+$/u, '')
+
+/** What a phrase card leaves empty, whatever Claude answers. */
+const PHRASE = { article: null, example_sentence: '', difficulty_tag: 'other', box: null, found_as: null } as const
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
@@ -268,7 +301,7 @@ function readBox(raw: unknown): [number, number, number, number] | null {
 }
 
 /** `engine` is for the comparison in server/compare; the app names a `model`. */
-export async function writeCards({ text, words, known, languages, image, folders, model, level, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
+export async function writeCards({ text, words, known, languages, image, folders, model, level, kind: cardKind, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!text?.trim() && !words?.length && !image) throw new ServiceError(400, 'text, words or an image is required')
   if (image) {
@@ -279,13 +312,14 @@ export async function writeCards({ text, words, known, languages, image, folders
   const knownSet = new Set((known ?? []).map(norm))
   const spoken = [...new Set(['Greek', ...(languages?.length ? languages : ['English'])])]
   const folderNames = [...new Set((folders ?? []).map(f => f.trim()).filter(Boolean))]
-  const shelves = folderNames.length ? folderNames : DEFAULT_FOLDERS
+  const phrases = cardKind === 'sentences'
+  const shelves = phrases ? [SENTENCES_FOLDER] : folderNames.length ? folderNames : DEFAULT_FOLDERS
   const user =
-    `Input languages: ${spoken.join(', ')}\nFolders: ${shelves.join(', ')}\n${levelLine(level)}\n` +
+    `Input languages: ${spoken.join(', ')}\nFolders: ${shelves.join(', ')}\n${phrases ? '' : levelLine(level)}\n` +
     (words?.length
       ? `Words: ${words.join(', ')}\n\nContext:\n${text?.trim() || '(none)'}`
       : image
-        ? `Photo attached: read the Greek text in it, or, if it shows things rather than text, name the things.${text?.trim() ? `\nNote from the learner: ${text.trim()}` : ''}`
+        ? `Photo attached: ${phrases ? 'card the sentences in it, or, if it shows things rather than text, write sentences about them' : 'read the Greek text in it, or, if it shows things rather than text, name the things'}.${text?.trim() ? `\nNote from the learner: ${text.trim()}` : ''}`
         : `Text:\n${text!.trim()}`) +
     (knownSet.size ? `\n\nAlready in deck: ${[...knownSet].join(', ')}` : '')
   const content: Anthropic.MessageParam['content'] = image
@@ -305,7 +339,7 @@ export async function writeCards({ text, words, known, languages, image, folders
     engine,
     apiKey,
     // The prompt is the same on every call, so it is cached for the next one.
-    system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: phrases ? SENTENCES_PROMPT : SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
     content,
     schema: cardSchema(shelves),
     declined: 'Claude declined to write cards for this text',
@@ -320,12 +354,13 @@ export async function writeCards({ text, words, known, languages, image, folders
     box: image ? readBox(c.box) : null,
     found_as: photoText.length && typeof c.found_as === 'string' && c.found_as.trim() ? c.found_as.trim() : null,
     in_deck: knownSet.has(norm(c.greek)),
+    ...(phrases ? { ...PHRASE, transliteration: pronounce(c.greek) } : {}),
   }))
   const photo: PhotoReading | null = image
     ? { kind, seen: parsed.photo_seen?.trim() ?? '', text: photoText }
     : null
 
-  console.log(`generate: ${engine.model} wrote ${cards.length} cards (${cards.filter(c => c.in_deck).length} in deck) from ${image ? `a photo (${Math.round(image.data.length * 0.75 / 1024)} KB)` : `${(text ?? '').length} chars`} in ${((Date.now() - started) / 1000).toFixed(1)}s, $${cost.toFixed(5)}`)
+  console.log(`generate: ${engine.model} wrote ${cards.length} ${phrases ? 'sentence ' : ''}cards (${cards.filter(c => c.in_deck).length} in deck) from ${image ? `a photo (${Math.round(image.data.length * 0.75 / 1024)} KB)` : `${(text ?? '').length} chars`} in ${((Date.now() - started) / 1000).toFixed(1)}s, $${cost.toFixed(5)}`)
 
   return {
     cards,
