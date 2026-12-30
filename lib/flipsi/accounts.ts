@@ -63,6 +63,7 @@ export async function requireOwner(token: string | null | undefined): Promise<vo
 
 export async function invite(name: string, gems: number = GIFT): Promise<{ code: string; account: Account }> {
   if (!name?.trim()) throw new ServiceError(400, 'an invite needs a name')
+  if (name.trim().length > 40) throw new ServiceError(400, 'The name can be up to 40 characters')
   if (!Number.isInteger(gems) || gems < 0 || gems > 10_000) throw new ServiceError(400, 'gems must be a whole number up to 10,000')
   const code = newCode()
   const account: Account = { owner: `g-${randomUUID()}`, name: name.trim(), gems, closed: false, createdAt: Date.now(), joinedAt: null }
@@ -73,13 +74,23 @@ export async function invite(name: string, gems: number = GIFT): Promise<{ code:
 
 export const listAccounts = () => store().listAccounts()
 
-/** Give more gems, or close and reopen an invite. */
-export async function changeAccount(owner: string, change: { addGems?: number; closed?: boolean }): Promise<void> {
+/** The same list for the People screen, with how many cards each person has made. */
+export const listPeople = async () =>
+  Promise.all((await listAccounts()).map(async a => ({ ...a, cards: await store().countCards(a.owner) })))
+
+/** Give more gems, close and reopen an invite, or replace a lost code. The new
+ *  code is returned, the only time it is seen; the old one stops working. */
+export async function changeAccount(owner: string, change: { addGems?: number; closed?: boolean; newCode?: boolean }): Promise<{ code?: string }> {
+  if (!(await listAccounts()).some(a => a.owner === owner)) throw new ServiceError(400, 'This person is not on the list any more')
   if (change.addGems !== undefined) {
     if (!Number.isInteger(change.addGems) || change.addGems < 1 || change.addGems > 10_000) throw new ServiceError(400, 'gems must be a whole number up to 10,000')
     await store().moveGems(owner, change.addGems)
   }
   if (change.closed !== undefined) await store().updateAccount(owner, { closed: change.closed })
+  if (change.newCode !== true) return {}
+  const code = newCode()
+  await store().updateAccount(owner, { codeHash: hashCode(code) })
+  return { code }
 }
 
 /** Which keys the server holds for this caller, and a guest's gems. Never the keys. */

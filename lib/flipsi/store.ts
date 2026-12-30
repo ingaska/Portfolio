@@ -65,7 +65,8 @@ export interface Backend {
   addAccount(account: Account, codeHash: string): Promise<void>
   accountByCode(codeHash: string): Promise<Account | null>
   listAccounts(): Promise<Account[]>
-  updateAccount(owner: string, change: Partial<Pick<Account, 'closed' | 'joinedAt'>>): Promise<void>
+  updateAccount(owner: string, change: Partial<Pick<Account, 'closed' | 'joinedAt'>> & { codeHash?: string }): Promise<void>
+  countCards(owner: string): Promise<number>
   /** Add or take gems in one step; false, changing nothing, when there are not enough. */
   moveGems(owner: string, by: number): Promise<boolean>
 }

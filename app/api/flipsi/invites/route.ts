@@ -1,18 +1,18 @@
-import { changeAccount, invite, listAccounts, requireOwner } from '@/lib/flipsi/accounts'
+import { changeAccount, invite, listPeople, requireOwner } from '@/lib/flipsi/accounts'
 import { asCaller } from '@/lib/flipsi/sync-route'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/* /api/flipsi/invites — the owner's list of people (`npm run invite` in flash-cards).
+/* /api/flipsi/invites — the owner's list of people (People in Settings; `npm run invite` in flash-cards).
  * POST { name, gems? } → { code, account }: the only time a code is shown.
- * GET → { accounts }. PATCH { owner, addGems?, closed? }. */
+ * GET → { accounts }. PATCH { owner, addGems?, closed?, newCode? } → { accounts, code? }. */
 const asOwner = (request: Request, run: () => Promise<unknown>) => asCaller(request, async () => {
   await requireOwner(request.headers.get('x-lexis-token'))
   return run()
 })
 
-export const GET = (request: Request) => asOwner(request, async () => ({ accounts: await listAccounts() }))
+export const GET = (request: Request) => asOwner(request, async () => ({ accounts: await listPeople() }))
 
 export const POST = (request: Request) => asOwner(request, async () => {
   const { name = '', gems } = (await request.json()) as { name?: string; gems?: number }
@@ -20,7 +20,7 @@ export const POST = (request: Request) => asOwner(request, async () => {
 })
 
 export const PATCH = (request: Request) => asOwner(request, async () => {
-  const { owner = '', ...change } = (await request.json()) as { owner?: string; addGems?: number; closed?: boolean }
-  await changeAccount(owner, change)
-  return { accounts: await listAccounts() }
+  const { owner = '', ...change } = (await request.json()) as { owner?: string; addGems?: number; closed?: boolean; newCode?: boolean }
+  const changed = await changeAccount(owner, change)
+  return { accounts: await listPeople(), ...changed }
 })

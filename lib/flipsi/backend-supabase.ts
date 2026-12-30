@@ -179,10 +179,16 @@ export function supabaseBackend(): Backend {
       return (rows ?? []).map(r => toAccount(r as Record<string, unknown>))
     },
 
-    async updateAccount(owner, { closed, joinedAt }) {
+    async updateAccount(owner, { closed, joinedAt, codeHash }) {
       check(await db().from('lexis_accounts')
-        .update({ ...(closed === undefined ? {} : { closed }), ...(joinedAt === undefined ? {} : { joined_at: joinedAt }) })
+        .update({ ...(closed === undefined ? {} : { closed }), ...(joinedAt === undefined ? {} : { joined_at: joinedAt }), ...(codeHash === undefined ? {} : { code_hash: codeHash }) })
         .eq('owner', owner))
+    },
+
+    async countCards(owner) {
+      const { count, error } = await db().from('lexis_cards').select('id', { count: 'exact', head: true }).eq('owner', owner)
+      if (error) throw new Error(error.message)
+      return count ?? 0
     },
 
     async moveGems(owner, by) {
