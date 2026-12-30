@@ -22,14 +22,24 @@ const nextConfig: NextConfig = {
       { source: '/askgpt/:path*', headers: [{ key: 'Cache-Control', value: 'no-store, must-revalidate' }] },
     ]
   },
-  // Wordgems used to live at /flipsi. Old links go to the new address (the
-  // browser keeps #login and #admin), and the old API paths still answer: the
-  // iPhone app installed before 2026-12-30 calls them.
+  // Wordgems lives at wordgems.app since 2026-12-30. Its old pages go there (the
+  // browser keeps #login and #admin), and its old API paths are passed on: the
+  // iPhone app installed before that day calls them. `beforeFiles`, so they win
+  // over the old functions still under app/api/wordgems.
   async redirects() {
-    return [{ source: '/flipsi/:path*', destination: '/wordgems/:path*', permanent: false }]
+    return ['/wordgems', '/flipsi'].flatMap(old => [
+      { source: old, destination: 'https://www.wordgems.app/', permanent: false },
+      { source: `${old}/:path*`, destination: 'https://www.wordgems.app/', permanent: false },
+    ])
   },
   async rewrites() {
-    return [{ source: '/api/flipsi/:path*', destination: '/api/wordgems/:path*' }]
+    return {
+      beforeFiles: ['wordgems', 'flipsi'].map(old => ({
+        source: `/api/${old}/:path*`, destination: 'https://www.wordgems.app/api/:path*',
+      })),
+      afterFiles: [],
+      fallback: [],
+    }
   },
   images: {
     unoptimized: true,
