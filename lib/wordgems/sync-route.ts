@@ -3,7 +3,7 @@ import { identify, onBehalf } from './accounts'
 import type { KeyKind } from './owner-keys'
 import { fail } from './route'
 
-/* Who is calling the /api/flipsi routes: X-Lexis-Token carries the owner's
+/* Who is calling the /api/wordgems routes: X-Lexis-Token carries the owner's
  * passphrase or a guest's invite code (accounts.ts). Unlike local dev, a server
  * without LEXIS_OWNER_TOKEN has no owner; it never accepts just anyone. */
 const token = (request: Request) => request.headers.get('x-lexis-token')

@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
-import { writeCards } from '@/lib/flipsi/cards'
-import { fail } from '@/lib/flipsi/route'
-import { GEMS } from '@/lib/flipsi/accounts'
-import { paid } from '@/lib/flipsi/sync-route'
+import { writeCards } from '@/lib/wordgems/cards'
+import { fail } from '@/lib/wordgems/route'
+import { GEMS } from '@/lib/wordgems/accounts'
+import { paid } from '@/lib/wordgems/sync-route'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
-/* POST /api/flipsi/generate — Claude writes the cards: with the
+/* POST /api/wordgems/generate — Claude writes the cards: with the
  * server's key for the owner or a guest (X-Lexis-Token), else the caller's own key,
  * forwarded to Anthropic and never stored. */
 export async function POST(request: Request) {

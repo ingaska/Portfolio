@@ -1,10 +1,10 @@
-import { changeAccount, invite, listPeople, requireOwner } from '@/lib/flipsi/accounts'
-import { asCaller } from '@/lib/flipsi/sync-route'
+import { changeAccount, invite, listPeople, requireOwner } from '@/lib/wordgems/accounts'
+import { asCaller } from '@/lib/wordgems/sync-route'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/* /api/flipsi/invites — the owner's list of people (People in Settings; `npm run invite` in flash-cards).
+/* /api/wordgems/invites — the owner's list of people (People in Settings; `npm run invite` in flash-cards).
  * POST { name, gems? } → { code, account }: the only time a code is shown.
  * GET → { accounts }. PATCH { owner, addGems?, closed?, newCode? } → { accounts, code? }. */
 const asOwner = (request: Request, run: () => Promise<unknown>) => asCaller(request, async () => {
