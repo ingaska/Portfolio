@@ -1,16 +1,23 @@
 import { NextResponse } from 'next/server'
-import { ServiceError } from './errors'
-import { authorize } from './store'
+import { identify, onBehalf } from './accounts'
+import type { KeyKind } from './owner-keys'
 import { fail } from './route'
 
-/* Shared guard for the /api/flipsi/sync routes: the sync passphrase must
- * match LEXIS_OWNER_TOKEN (set in the Vercel project). Unlike local dev, a
- * server without the variable refuses with 503 rather than accepting anyone. */
-export function guard(request: Request): NextResponse | null {
+/* Who is calling the /api/flipsi routes: X-Lexis-Token carries the owner's
+ * passphrase or a guest's invite code (accounts.ts). Unlike local dev, a server
+ * without LEXIS_OWNER_TOKEN has no owner; it never accepts just anyone. */
+const token = (request: Request) => request.headers.get('x-lexis-token')
+
+/** Answer with what `run` returns for this caller's own rows. */
+export async function asCaller(request: Request, run: (owner: string) => Promise<unknown>): Promise<NextResponse> {
   try {
-    authorize(request.headers.get('x-lexis-token'))
-    return null
+    return NextResponse.json(await run((await identify(token(request))).owner))
   } catch (err) {
-    return err instanceof ServiceError ? NextResponse.json({ error: err.message }, { status: err.status }) : fail(err)
+    return fail(err)
   }
 }
+
+/** Make a paid call for this caller, on the server's key when they may use it. */
+export const paid = async <In extends { apiKey?: string; model?: string }, Out>(
+  request: Request, kind: KeyKind, gems: number, run: (input: In) => Promise<Out>,
+): Promise<Out> => onBehalf(await request.json(), token(request), kind, gems, run)

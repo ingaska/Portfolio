@@ -15,6 +15,8 @@ export interface Engine {
   price: { input: number; output: number; cacheWrite: number; cacheRead: number }
   /** How much the model thinks first; models before 5.5 do not take it. */
   effort?: 'low' | 'medium' | 'high'
+  /** The same for a photo, when it differs. */
+  photoEffort?: 'low' | 'medium' | 'high'
   /** Thinking counts towards it, so a model that thinks needs more. The longest
    *  answer so far, a menu, took 6,800. */
   maxTokens: number
@@ -23,9 +25,15 @@ export interface Engine {
 /* The models Settings offers, by the name a request and the synced preferences
  * carry. Haiku, the cheapest, is the default: in the comparison of 2026-12-27
  * (npm run compare) it wrote no wrong Greek word in 112 cards. At low effort it
- * is faster, but it named a waterfall's pool the sea. */
+ * is faster, but it named a waterfall's pool the sea.
+ *
+ * A photo is the slow case, so Haiku thinks less about one. Measured 2026-12-30
+ * on three photos, three times each: things 10.3 s → 5.2 s, a menu 17 s → 12 s,
+ * with no wrong card on the menu either way. Without any thinking the menu took
+ * 9 s but came back with wrong articles, plurals and a dish that was not there;
+ * a smaller photo saved nothing. */
 export const MODELS = {
-  haiku: { model: 'claude-haiku-5-5', effort: 'medium', maxTokens: 12_000, price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
+  haiku: { model: 'claude-haiku-5-5', effort: 'medium', photoEffort: 'low', maxTokens: 12_000, price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
   sonnet: { model: 'claude-sonnet-5-6', effort: 'medium', maxTokens: 12_000, price: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 } },
   opus: { model: 'claude-opus-5-6', effort: 'medium', maxTokens: 12_000, price: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 } },
 } satisfies Record<string, Engine>
@@ -304,6 +312,7 @@ function readBox(raw: unknown): [number, number, number, number] | null {
 export async function writeCards({ text, words, known, languages, image, folders, model, level, kind: cardKind, apiKey }: WriteCardsInput, engine: Engine = engineFor(model)): Promise<WriteCardsResult> {
   if (!apiKey) throw new ServiceError(400, 'apiKey is required')
   if (!text?.trim() && !words?.length && !image) throw new ServiceError(400, 'text, words or an image is required')
+  if ((text?.length ?? 0) > 20_000) throw new ServiceError(413, 'That is too much for one go. Try a shorter text')
   if (image) {
     if (!IMAGE_TYPES.has(image.mediaType)) throw new ServiceError(400, 'the image must be JPEG, PNG, WebP or GIF')
     if (!image.data || image.data.length > 7_000_000) throw new ServiceError(413, 'the image is too large; the app should have resized it')
@@ -336,7 +345,7 @@ export async function writeCards({ text, words, known, languages, image, folders
     photo_seen: string
     photo_text?: PhotoTextBlock[]
   }>({
-    engine,
+    engine: image && engine.photoEffort ? { ...engine, effort: engine.photoEffort } : engine,
     apiKey,
     // The prompt is the same on every call, so it is cached for the next one.
     system: [{ type: 'text', text: phrases ? SENTENCES_PROMPT : SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],

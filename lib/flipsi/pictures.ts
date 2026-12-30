@@ -36,8 +36,8 @@ export async function fromDataUrl(url: string): Promise<PictureFile> {
 
 /** A name that follows the content, so a file never changes and can be cached
  *  for good. The card's id is part of it: deleting one card's picture must
- *  not take another's. */
-export function fileName(cardId: string, { bytes, mimeType }: PictureFile): string {
-  const hash = createHash('sha256').update(cardId).update('\0').update(bytes).digest('hex').slice(0, 40)
+ *  not take another's, and nor must another person's card of the same word. */
+export function fileName(owner: string, cardId: string, { bytes, mimeType }: PictureFile): string {
+  const hash = createHash('sha256').update(owner).update('\0').update(cardId).update('\0').update(bytes).digest('hex').slice(0, 40)
   return `${hash}.${mimeType.slice('image/'.length)}`
 }

@@ -1,11 +1,16 @@
+import { config } from '@/lib/flipsi/accounts'
+import { fail } from '@/lib/flipsi/route'
 import { NextResponse } from 'next/server'
-import { ownerKeys } from '@/lib/flipsi/owner-keys'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/* GET /api/flipsi/config — which keys the server holds for this caller:
- * true only with the owner's sync passphrase in X-Lexis-Token. Never the keys. */
-export function GET(request: Request) {
-  return NextResponse.json(ownerKeys(request.headers.get('x-lexis-token')))
+/* GET /api/flipsi/config — which keys this caller may use, and a guest's gems.
+ * Never the keys, and nothing at all without a passphrase or an invite code. */
+export async function GET(request: Request) {
+  try {
+    return NextResponse.json(await config(request.headers.get('x-lexis-token')))
+  } catch (err) {
+    return fail(err)
+  }
 }

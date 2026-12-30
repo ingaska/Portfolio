@@ -119,10 +119,12 @@ export async function illustrate(
   const cached = fresh ? null : await cache.read('image', key, 'png')
   if (cached) return { ...(await compact(cached, 'image/png')), tile: scene ? null : forced ?? pickTile(dominantHue(cached)), cached: true }
 
+  const started = Date.now()
   const references = await loadReferences()
   const chroma = chromaFor(subject)
   const brief = scene ? scenePrompt(subject) : objectPrompt(subject, chroma)
   let drawn = await draw(apiKey, references, brief)
+  let tries = 1
 
   let bytes: Buffer = drawn.raw
   let mimeType = drawn.mimeType
@@ -137,6 +139,7 @@ export async function illustrate(
         // try, asking for it smaller; the second render is used either way.
         console.warn(`image: "${greek}" was cropped at the edge, redrawing smaller`)
         drawn = await draw(apiKey, references, brief + SMALLER)
+        tries = 2
         cut = cutOutWithReport(drawn.raw, chroma.rgb)
         if (cut.cropped) console.warn(`image: "${greek}" still touches the edge after the redraw`)
       }
@@ -150,7 +153,7 @@ export async function illustrate(
     }
   }
   await cache.write('image', key, 'png', bytes)
-  console.log(`image: drew "${greek}" as ${mode} "${subject}" (${Math.round(drawn.raw.length / 1024)} KB → ${Math.round(bytes.length / 1024)} KB)${tile ? ` on ${tile}` : ', full bleed'}`)
+  console.log(`image: drew "${greek}" as ${mode} "${subject}" in ${((Date.now() - started) / 1000).toFixed(1)}s, ${tries} ${tries === 1 ? 'try' : 'tries'} (${Math.round(drawn.raw.length / 1024)} KB → ${Math.round(bytes.length / 1024)} KB)${tile ? ` on ${tile}` : ', full bleed'}`)
   // The cache keeps the PNG (its colours are read again above); the caller gets the small file.
   return { ...(await compact(bytes, mimeType)), tile, cached: false }
 }

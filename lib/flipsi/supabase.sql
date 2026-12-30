@@ -11,7 +11,7 @@ create table if not exists lexis_settings (
 );
 
 create table if not exists lexis_cards (
-  id               text     primary key,
+  id               text     not null,       -- the Greek word, so two people can have the same one
   owner            text     not null,
   folder           text     not null default 'recent',
   greek            text     not null,
@@ -28,11 +28,24 @@ create table if not exists lexis_cards (
   due_at           bigint   not null,
   interval_days    integer  not null default 1,
   ease             real     not null default 2.5,
-  repetitions      integer  not null default 0
+  repetitions      integer  not null default 0,
+  primary key (owner, id)
 );
 
 create index if not exists lexis_cards_owner on lexis_cards (owner, created_at desc);
 
+-- The people with an invite code (server/core/accounts.ts). Only the code's hash is kept.
+create table if not exists lexis_accounts (
+  owner       text     primary key,
+  code_hash   text     not null unique,
+  name        text     not null,
+  gems        integer  not null check (gems >= 0),
+  closed      boolean  not null default false,
+  created_at  bigint   not null,
+  joined_at   bigint
+);
+
+alter table lexis_accounts enable row level security;
 alter table lexis_settings enable row level security;
 alter table lexis_cards    enable row level security;
 

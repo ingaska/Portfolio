@@ -3,13 +3,14 @@ import { ServiceError } from './errors'
 import { pickBackend } from './backend'
 import { isInline } from './pictures'
 import { review, type Grade, type Schedule } from './srs'
+import type { Account } from './accounts'
 
 /* Where the prototype keeps what the user makes: preferences and created
  * cards, so they survive a reload and follow her from the Mac to the phone.
  *
- * One owner, no accounts (CLAUDE.md § Not in v1): every request carries the
- * sync passphrase set in Settings, checked against LEXIS_OWNER_TOKEN on the
- * server. API keys are stored only as ciphertext the browser produced with
+ * Every row belongs to an owner: Inga, whose passphrase is checked against
+ * LEXIS_OWNER_TOKEN, or a guest with an invite code (accounts.ts). The caller's
+ * owner is passed to every function here; nothing is looked up without it. API keys are stored only as ciphertext the browser produced with
  * that passphrase (see the client's crypto.ts); the server never sees them
  * readable.
  *
@@ -58,11 +59,19 @@ export interface Backend {
   deleteCards(owner: string, ids: string[]): Promise<void>
   deleteAllCards(owner: string): Promise<void>
   /** Put a new picture (a data: URL) where this store keeps them, and say where that is. */
-  keepPicture(cardId: string, dataUrl: string): Promise<string>
+  keepPicture(owner: string, cardId: string, dataUrl: string): Promise<string>
+
+  /* The people with an invite (accounts.ts). */
+  addAccount(account: Account, codeHash: string): Promise<void>
+  accountByCode(codeHash: string): Promise<Account | null>
+  listAccounts(): Promise<Account[]>
+  updateAccount(owner: string, change: Partial<Pick<Account, 'closed' | 'joinedAt'>>): Promise<void>
+  /** Add or take gems in one step; false, changing nothing, when there are not enough. */
+  moveGems(owner: string, by: number): Promise<boolean>
 }
 
 let backend: Backend | null = null
-const store = () => (backend ??= pickBackend())
+export const store = () => (backend ??= pickBackend())
 
 export function configured(): boolean {
   return !!process.env.LEXIS_OWNER_TOKEN
@@ -77,29 +86,29 @@ export function authorize(token: string | null | undefined): void {
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new ServiceError(401, 'The sync passphrase does not match')
 }
 
-export const getSettings = (owner = OWNER) => store().getSettings(owner)
+export const getSettings = (owner: string) => store().getSettings(owner)
 
-export async function putSettings(patch: Settings, owner = OWNER): Promise<Settings> {
-  await store().putSettings(owner, await withKeptPictures(patch), Date.now())
+export async function putSettings(patch: Settings, owner: string): Promise<Settings> {
+  await store().putSettings(owner, await withKeptPictures(patch, owner), Date.now())
   return store().getSettings(owner)
 }
 
 /** A redrawn sample card has no row: its picture arrives inside the `library`
  *  setting. Keep the file with the others and only its address in the setting. */
-async function withKeptPictures(patch: Settings): Promise<Settings> {
+async function withKeptPictures(patch: Settings, owner: string): Promise<Settings> {
   const library = patch.library as { edited?: Record<string, { picture?: unknown }> } | null | undefined
   if (!library?.edited || typeof library.edited !== 'object') return patch
   const edited = await Promise.all(Object.entries(library.edited).map(async ([id, card]) =>
     [id, typeof card?.picture === 'string' && isInline(card.picture)
-      ? { ...card, picture: await store().keepPicture(id, card.picture) }
+      ? { ...card, picture: await store().keepPicture(owner, id, card.picture) }
       : card] as const))
   return { ...patch, library: { ...library, edited: Object.fromEntries(edited) } }
 }
 
-export const listCards = (owner = OWNER) => store().listCards(owner)
+export const listCards = (owner: string) => store().listCards(owner)
 
 /** Fill in defaults, validate, and hand the backend complete rows. */
-export async function upsertCards(cards: NewCard[], owner = OWNER): Promise<number> {
+export async function upsertCards(cards: NewCard[], owner: string): Promise<number> {
   if (!cards.length) return 0
   const now = Date.now()
   const rows: StoredCard[] = cards.map(c => {
@@ -128,26 +137,26 @@ export async function upsertCards(cards: NewCard[], owner = OWNER): Promise<numb
   await Promise.all(rows.map(async row => {
     // Only a new drawing changes a card's picture. A URL is one the caller was
     // given earlier and may be out of date, so the stored one stands.
-    row.picture = row.picture && isInline(row.picture) ? await store().keepPicture(row.id, row.picture) : null
+    row.picture = row.picture && isInline(row.picture) ? await store().keepPicture(owner, row.id, row.picture) : null
   }))
   await store().upsertCards(owner, rows)
   return rows.length
 }
 
-export async function deleteCards(ids: string[], owner = OWNER): Promise<number> {
+export async function deleteCards(ids: string[], owner: string): Promise<number> {
   if (!ids.length) return 0
   await store().deleteCards(owner, ids)
   return ids.length
 }
 
 /** Back to the very first screen: no cards at all. Settings stay. */
-export async function deleteAllCards(owner = OWNER): Promise<void> {
+export async function deleteAllCards(owner: string): Promise<void> {
   await store().deleteAllCards(owner)
 }
 
 /** Grade a stored card now: the server applies SM-2 (srs.ts) and saves the new
  *  schedule, so every app that grades gets the same answer. */
-export async function reviewCard(id: string, grade: Grade, owner = OWNER, now = Date.now()): Promise<StoredCard> {
+export async function reviewCard(id: string, grade: Grade, owner: string, now = Date.now()): Promise<StoredCard> {
   if (grade !== 'again' && grade !== 'got') throw new ServiceError(400, "grade must be 'again' or 'got'")
   const card = await store().getCard(owner, id)
   if (!card) throw new ServiceError(404, `no card ${id}`)
@@ -157,7 +166,7 @@ export async function reviewCard(id: string, grade: Grade, owner = OWNER, now = 
 }
 
 /** Everything the app needs on open, in one round trip. */
-export async function getState(owner = OWNER): Promise<{ settings: Settings; cards: StoredCard[] }> {
+export async function getState(owner: string): Promise<{ settings: Settings; cards: StoredCard[] }> {
   const [settings, cards] = await Promise.all([getSettings(owner), listCards(owner)])
   return { settings, cards }
 }

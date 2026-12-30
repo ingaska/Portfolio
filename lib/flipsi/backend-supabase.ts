@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { ServiceError } from './errors'
 import { fileName, fromDataUrl } from './pictures'
+import type { Account } from './accounts'
 import type { Backend, Settings, StoredCard } from './store'
 
 /* The store on Supabase (Postgres), used on sumska.io and, when the same
@@ -10,9 +11,11 @@ import type { Backend, Settings, StoredCard } from './store'
  *
  * Tables (run once in the Supabase SQL editor; also in docs/supabase.sql):
  *   lexis_settings (owner, key, value jsonb, updated_at)   primary key (owner, key)
- *   lexis_cards    (id primary key, owner, folder, greek, article, translation,
+ *   lexis_accounts (owner primary key, code_hash unique, name, gems, closed, created_at, joined_at)
+ *   lexis_cards    (owner, id, folder, greek, article, translation,
  *                   transliteration, sentence, grammar_note, tag, subject,
  *                   picture, tile, created_at, due_at, interval_days, ease, repetitions)
+ *                                                          primary key (owner, id)
  *
  * A picture is a file in the public Storage bucket `lexis-pictures` (made on
  * first use); the row holds its URL. Inline, a hundred cards' pictures were
@@ -71,6 +74,11 @@ export function supabaseBackend(): Backend {
     repetitions: Number(row.repetitions),
   })
 
+  const toAccount = (r: Record<string, unknown>): Account => ({
+    owner: String(r.owner), name: String(r.name), gems: Number(r.gems), closed: !!r.closed,
+    createdAt: Number(r.created_at), joinedAt: r.joined_at == null ? null : Number(r.joined_at),
+  })
+
   /** Drop files no card uses any more. A leftover file costs nothing, so a failure is only logged. */
   const removeFiles = async (pictures: unknown[]) => {
     const names = pictures.flatMap(p => (typeof p === 'string' && p.includes(PUBLIC) ? [p.split(PUBLIC)[1]] : []))
@@ -110,9 +118,9 @@ export function supabaseBackend(): Backend {
         .eq('owner', owner).eq('id', id))
     },
 
-    async keepPicture(cardId, dataUrl) {
+    async keepPicture(owner, cardId, dataUrl) {
       const file = await fromDataUrl(dataUrl)
-      const name = fileName(cardId, file)
+      const name = fileName(owner, cardId, file)
       const files = db().storage.from(BUCKET)
       const upload = () => files.upload(name, file.bytes, { contentType: file.mimeType, cacheControl: '31536000', upsert: true })
       let { error } = await upload()
@@ -140,7 +148,7 @@ export function supabaseBackend(): Backend {
         if (c.picture !== old.picture) replaced.push(old.picture)
         return toRow(owner, c)
       })
-      check(await db().from('lexis_cards').upsert(rows, { onConflict: 'id' }))
+      check(await db().from('lexis_cards').upsert(rows, { onConflict: 'owner,id' }))
       await removeFiles(replaced)
     },
 
@@ -153,6 +161,40 @@ export function supabaseBackend(): Backend {
     async deleteAllCards(owner) {
       const gone = check(await db().from('lexis_cards').delete().eq('owner', owner).select('picture'))
       await removeFiles((gone ?? []).map(r => r.picture))
+    },
+
+    async addAccount(a, codeHash) {
+      check(await db().from('lexis_accounts').insert({
+        owner: a.owner, code_hash: codeHash, name: a.name, gems: a.gems, closed: a.closed, created_at: a.createdAt, joined_at: a.joinedAt,
+      }))
+    },
+
+    async accountByCode(codeHash) {
+      const r = check(await db().from('lexis_accounts').select('*').eq('code_hash', codeHash).maybeSingle())
+      return r ? toAccount(r as Record<string, unknown>) : null
+    },
+
+    async listAccounts() {
+      const rows = check(await db().from('lexis_accounts').select('*').order('created_at'))
+      return (rows ?? []).map(r => toAccount(r as Record<string, unknown>))
+    },
+
+    async updateAccount(owner, { closed, joinedAt }) {
+      check(await db().from('lexis_accounts')
+        .update({ ...(closed === undefined ? {} : { closed }), ...(joinedAt === undefined ? {} : { joined_at: joinedAt }) })
+        .eq('owner', owner))
+    },
+
+    async moveGems(owner, by) {
+      // PostgREST cannot add to a column, so write only over the number just
+      // read, and read again when another call got there first.
+      for (let i = 0; i < 20; i++) {
+        const now = check(await db().from('lexis_accounts').select('gems').eq('owner', owner).maybeSingle())
+        if (!now || now.gems + by < 0) return false
+        const done = check(await db().from('lexis_accounts').update({ gems: now.gems + by }).eq('owner', owner).eq('gems', now.gems).select('owner'))
+        if (done?.length) return true
+      }
+      throw new ServiceError(429, 'Too many things at once. Try again in a moment')
     },
   }
 }
